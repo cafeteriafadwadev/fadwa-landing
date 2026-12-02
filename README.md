@@ -4,7 +4,7 @@ Esqueleto del borde publico de Cafeteria Fadwa. No sustituye el sitio en producc
 
 Repositorio: https://github.com/cafeteriafadwadev/fadwa-landing (privado).
 
-La carta vigente sigue en https://www.cafeteriafadwa.com/ . Este arbol se despliega en el servicio `web` del ambiente `staging` de Railway y solo lee `GET /api/menu`. No reemplaza el dominio publico ni escribe precios.
+La carta vigente sigue en https://www.cafeteriafadwa.com/ . Este arbol esta desplegado en https://web-staging-91bf4c90.up.railway.app/ y solo lee `GET /api/menu`. No reemplaza el dominio publico ni escribe precios.
 
 `frontend/` contiene el cliente publico observado el 2026-12-02: portada, carta, Interludio y administracion. La carta pide `GET /api/menu` al mismo host. Ese servidor no esta en este repositorio: en Railway, el proyecto `fadwa-cafe` ambiente `staging` tiene Postgres desplegado y los servicios `web` y `club` con cero despliegues.
 
