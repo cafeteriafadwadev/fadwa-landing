@@ -1,0 +1,2 @@
+# The landing server uses the Python standard library only.
+# This file exists so Railpack selects the Python builder.
