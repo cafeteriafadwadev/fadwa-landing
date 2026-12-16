@@ -1,0 +1,126 @@
+"""UI de pedido: apagada por defecto, logica pura probada con node, sin persistencia local."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import threading
+import unittest
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+FRONT = ROOT / "frontend"
+
+
+def load_server():
+    import importlib.util
+    import sys
+    sys.path.insert(0, str(ROOT / "backend"))
+    spec = importlib.util.spec_from_file_location("server", ROOT / "backend" / "server.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class ConfigTest(unittest.TestCase):
+    def config(self, **env):
+        base = {"ORDERS_ENABLED": "", "MENU_SOURCE": ""}
+        with mock.patch.dict(os.environ, {**base, **env}):
+            server = ThreadingHTTPServer(("127.0.0.1", 0), load_server().Handler)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{server.server_address[1]}/api/config", timeout=5) as r:
+                    return json.loads(r.read())
+            finally:
+                server.shutdown()
+                server.server_close()
+
+    def test_apagado_por_defecto(self):
+        self.assertEqual(self.config(), {"ordersEnabled": False})
+
+    def test_orders_sin_platform_no_activa_ui(self):
+        # Los ids de la carta legacy no existen en platform: no se puede pedir con ellos.
+        self.assertEqual(self.config(ORDERS_ENABLED="1", MENU_SOURCE="legacy"), {"ordersEnabled": False})
+
+    def test_solo_con_ambos_flags(self):
+        self.assertEqual(self.config(ORDERS_ENABLED="1", MENU_SOURCE="platform"), {"ordersEnabled": True})
+        self.assertEqual(self.config(ORDERS_ENABLED="0", MENU_SOURCE="platform"), {"ordersEnabled": False})
+
+
+class MarkupTest(unittest.TestCase):
+    def test_panel_oculto_y_sin_script_inline(self):
+        html = (FRONT / "carta.html").read_text(encoding="utf-8")
+        self.assertRegex(html, r'<aside id="pedido-panel"[^>]*\bhidden\b')
+        self.assertNotRegex(html, r"<script(?![^>]*\bsrc=)[^>]*>")
+
+    def test_carta_estatica_no_trae_botones_de_pedido(self):
+        html = (FRONT / "carta.html").read_text(encoding="utf-8")
+        self.assertNotIn("add-item", html)
+
+    def test_sin_persistencia_local_ni_montos_en_el_navegador(self):
+        codigo = (FRONT / "pedido.js").read_text(encoding="utf-8") + (FRONT / "shared" / "pedido-logic.js").read_text(encoding="utf-8")
+        for prohibido in ("localStorage", "sessionStorage", "indexedDB", "document.cookie"):
+            self.assertNotIn(prohibido, codigo)
+        # El navegador no suma precios: no hay price/precio en la logica del carrito.
+        self.assertNotRegex(codigo, r"\.price\b|precio")
+
+    def test_boton_solo_si_orderable(self):
+        render = (FRONT / "shared" / "render.js").read_text(encoding="utf-8")
+        self.assertIn("orderable && item.id", render)
+
+
+@unittest.skipUnless(shutil.which("node"), "node no disponible")
+class LogicTest(unittest.TestCase):
+    def run_js(self, code):
+        url = (FRONT / "shared" / "pedido-logic.js").as_uri()
+        script = f"import * as L from '{url}'; {code}"
+        out = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return json.loads(out.stdout)
+
+    def test_carrito_limites_y_cuerpo(self):
+        r = self.run_js("""
+          const c = new Map();
+          for (let i = 0; i < 25; i++) L.agregar(c, 'a');
+          L.agregar(c, 'b'); L.quitar(c, 'b'); L.agregar(c, 'a2');
+          console.log(JSON.stringify({a: c.get('a'), tiene_b: c.has('b'), total: L.cantidadTotal(c),
+            cuerpo: L.armarCuerpo(c, '  Ana\\u0007  ')}));""")
+        self.assertEqual(r["a"], 20)
+        self.assertFalse(r["tiene_b"])
+        self.assertEqual(r["total"], 21)
+        self.assertEqual(r["cuerpo"], {"items": [{"id": "a", "quantity": 20}, {"id": "a2", "quantity": 1}], "name": "Ana"})
+
+    def test_clave_se_reutiliza_solo_con_el_mismo_cuerpo(self):
+        r = self.run_js("""
+          let n = 0; const gen = () => 'k' + (++n); const e = {firma: null, clave: null};
+          const c1 = {items: [{id: 'a', quantity: 1}]};
+          const a = L.claveParaCuerpo(e, c1, gen), b = L.claveParaCuerpo(e, c1, gen);
+          const c = L.claveParaCuerpo(e, {items: [{id: 'a', quantity: 2}]}, gen);
+          console.log(JSON.stringify({a, b, c}));""")
+        self.assertEqual((r["a"], r["b"], r["c"]), ("k1", "k1", "k2"))
+
+    def test_respuestas_202_409_422_503(self):
+        r = self.run_js("""
+          console.log(JSON.stringify([
+            L.interpretar(202, {orderToken: 'T'.repeat(32), total: 4400}),
+            L.interpretar(409, {}), L.interpretar(422, {}), L.interpretar(503, {error: 'x'}), L.interpretar(0, null)]));""")
+        self.assertEqual(r[0]["tipo"], "ok")
+        self.assertEqual(r[0]["total"], 4400)
+        self.assertTrue(r[1]["renovarClave"])
+        self.assertTrue(r[2]["refrescarCarta"])
+        for caido in (r[3], r[4]):
+            self.assertEqual(caido["tipo"], "no_disponible")
+            self.assertIn("no se guardó nada", caido["mensaje"])
+            self.assertNotIn("renovarClave", caido)  # el reintento reutiliza la clave: no duplica
+
+    def test_token_en_hash(self):
+        r = self.run_js("""
+          console.log(JSON.stringify([L.tokenDeHash('#pedido=' + 'A'.repeat(32)), L.tokenDeHash('#pedido=../x'), L.tokenDeHash('')]));""")
+        self.assertEqual(r, ["A" * 32, None, None])
+
+
+if __name__ == "__main__":
+    unittest.main()

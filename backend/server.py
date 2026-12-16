@@ -56,6 +56,9 @@ class Handler(BaseHTTPRequestHandler):
             body["menuSource"] = source
             self._json(200, body)
             return
+        if path == "/api/config":
+            self._json(200, {"ordersEnabled": orders.enabled() and menu_source() == "platform"})
+            return
         if path == "/api/menu":
             try:
                 self._json(200, fetch_public_menu(menu_url(parsed.query)))
