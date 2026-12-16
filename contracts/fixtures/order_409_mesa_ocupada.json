@@ -1,0 +1,10 @@
+{
+  "body": {
+    "detail": {
+      "codigo": "mesa_ocupada",
+      "detalle": "La mesa ya tiene una cuenta abierta; pide en caja"
+    }
+  },
+  "origen": "respuesta HTTP real de platform; solo se sanearon orderToken y createdAt",
+  "status": 409
+}

@@ -121,19 +121,53 @@ class LogicTest(unittest.TestCase):
           console.log(JSON.stringify([L.tokenDeHash('#pedido=' + 'A'.repeat(32)), L.tokenDeHash('#pedido=../x'), L.tokenDeHash('')]));""")
         self.assertEqual(r, ["A" * 32, None, None])
 
-    def test_mesa_desde_query_y_cuerpo(self):
-        r = self.run_js("""
+    def test_qr_firmado_desde_query_y_cuerpo(self):
+        tok = "A" * 22 + "." + "b" * 27
+        r = self.run_js(f"""
           const c = new Map([['espresso', 1]]);
-          console.log(JSON.stringify({
-            ok: L.mesaDeQuery('?mesa=M1&x=1'),
-            mala: L.mesaDeQuery('?mesa=../x'),
-            cuerpo: L.armarCuerpo(c, '', 'M1'),
+          console.log(JSON.stringify({{
+            ok: L.qrDeQuery('?m={tok}&x=1'),
+            mesa_en_claro: L.qrDeQuery('?mesa=M1'),
+            mala: L.qrDeQuery('?m=../x'),
+            cuerpo: L.armarCuerpo(c, '', {{ token: '{tok}', pin: '0420' }}),
             sin: L.armarCuerpo(c, ''),
-          }));""")
-        self.assertEqual(r["ok"], "M1")
+            pin: [L.pinValido('1234'), L.pinValido('12a4'), L.pinValido('123'), L.pinValido('')],
+          }}));""")
+        self.assertEqual(r["ok"], tok)
+        self.assertIsNone(r["mesa_en_claro"])  # ?mesa=M1 ya no sirve: sin token no hay mesa
         self.assertIsNone(r["mala"])
-        self.assertEqual(r["cuerpo"], {"items": [{"id": "espresso", "quantity": 1}], "mesaId": "M1"})
+        self.assertEqual(r["cuerpo"], {"items": [{"id": "espresso", "quantity": 1}], "mesaToken": tok, "mesaPin": "0420"})
+        self.assertNotIn("mesaId", r["cuerpo"])
         self.assertEqual(r["sin"], {"items": [{"id": "espresso", "quantity": 1}]})
+        self.assertEqual(r["pin"], [True, False, False, False])
+
+    def test_mensajes_por_codigo_del_qr(self):
+        r = self.run_js("""
+          const q = (s, codigo) => L.interpretar(s, { codigo });
+          console.log(JSON.stringify({
+            ocupada: q(409, 'mesa_ocupada'), cerrado: q(409, 'qr_cerrado'), clave: q(409, 'clave_reutilizada'),
+            qr: q(422, 'qr_invalido'), pin: q(422, 'pin_incorrecto'), prod: q(422, 'pedido_invalido'),
+            bloq: q(429, 'mesa_bloqueada'), limite: q(429, 'limite'),
+          }));""")
+        self.assertEqual(r["ocupada"]["tipo"], "mesa")
+        self.assertNotIn("renovarClave", r["ocupada"])
+        self.assertEqual(r["cerrado"]["tipo"], "mesa")
+        self.assertTrue(r["clave"]["renovarClave"])
+        self.assertIn("Escanea de nuevo", r["qr"]["mensaje"])
+        self.assertTrue(r["pin"]["borrarPin"])
+        self.assertTrue(r["prod"]["refrescarCarta"])
+        self.assertTrue(r["bloq"]["borrarPin"])
+        self.assertEqual(r["limite"]["tipo"], "limite")
+        for resultado in r.values():
+            self.assertNotIn("PIN incorrecto", resultado["mensaje"].replace("El PIN no es correcto", ""))
+
+    def test_panel_pide_pin_solo_si_hay_qr(self):
+        html = (FRONT / "carta.html").read_text(encoding="utf-8")
+        self.assertRegex(html, r'<div id="pedido-pin-bloque"[^>]*\bhidden\b')
+        ui = (FRONT / "pedido.js").read_text(encoding="utf-8")
+        self.assertIn("qrDeQuery(location.search)", ui)
+        self.assertNotIn("mesaId", ui)
+        self.assertNotIn("localStorage", ui + (FRONT / "shared" / "pedido-logic.js").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

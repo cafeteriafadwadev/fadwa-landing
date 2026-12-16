@@ -11,10 +11,12 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import orders
+import ratelimit
 from menu import DEFAULT_UPSTREAM, MenuUpstreamError, fetch_public_menu, menu_source
 
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = ROOT / "frontend"
+LIMITE_PEDIDOS = ratelimit.desde_entorno()
 BLOCKED = ("/admin.html", "/admin.js", "/api/admin", "/api/auth", "/api/session")
 
 
@@ -89,6 +91,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         if urlparse(self.path).path == "/api/pedidos" and orders.enabled():
+            ip = ratelimit.ip_cliente(self.client_address[0], self.headers.get("X-Forwarded-For"))
+            if not LIMITE_PEDIDOS.permitir(ip):
+                self._json(429, {"error": "demasiados envios, espera un minuto", "codigo": "limite"})
+                return
             try:
                 length = int(self.headers.get("Content-Length") or 0)
             except ValueError:

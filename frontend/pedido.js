@@ -1,15 +1,15 @@
 import { escape, money } from './shared/render.js';
 import {
   agregar, quitar, cantidadTotal, armarCuerpo, claveParaCuerpo, interpretar, tokenDeHash, etiquetaEstado,
-  mesaDeQuery,
+  qrDeQuery, pinValido,
 } from './shared/pedido-logic.js';
 
 // Pedido publico (RF-050). Solo se activa si /api/config dice ordersEnabled. Sin persistencia local.
-// Mesa: viene del QR (?mesa=M1). Sin mesa = mostrador. Platform valida que pertenezca a la sucursal.
+// Mesa: el QR trae un token firmado (?m=...) y el cliente escribe el PIN de la mesa (ADR-0020). Sin QR = mostrador o para llevar.
 const carrito = new Map();
 const catalogo = new Map();
 const claveEstado = { firma: null, clave: null };
-const mesaId = mesaDeQuery(location.search);
+const qrMesa = qrDeQuery(location.search);
 let enviando = false;
 let seguimiento = null;
 let alRefrescar = () => {};
@@ -28,7 +28,8 @@ function render() {
   }).join('');
   el.querySelector('#pedido-lineas').innerHTML = lineas;
   const base = n ? `Tu pedido · ${n} ${n === 1 ? 'producto' : 'productos'}` : 'Tu pedido';
-  el.querySelector('#pedido-resumen').textContent = mesaId ? `${base} · mesa ${mesaId}` : base;
+  el.querySelector('#pedido-resumen').textContent = qrMesa ? `${base} · tu mesa (QR)` : `${base} · mostrador o para llevar`;
+  el.querySelector('#pedido-pin-bloque').hidden = !qrMesa;
   el.querySelector('#pedido-enviar').disabled = enviando || n === 0;
 }
 
@@ -41,7 +42,13 @@ function mensaje(texto, tipo = '') {
 
 async function enviar() {
   if (enviando || !carrito.size) return;
-  const cuerpo = armarCuerpo(carrito, panel().querySelector('#pedido-nombre').value, mesaId);
+  const pin = panel().querySelector('#pedido-pin').value.trim();
+  if (qrMesa && !pinValido(pin)) {
+    mensaje('Escribe el PIN de 4 dígitos que está en tu mesa.', 'error');
+    panel().querySelector('#pedido-pin').focus();
+    return;
+  }
+  const cuerpo = armarCuerpo(carrito, panel().querySelector('#pedido-nombre').value, qrMesa ? { token: qrMesa, pin } : null);
   const clave = claveParaCuerpo(claveEstado, cuerpo);
   enviando = true;
   render();
@@ -69,6 +76,11 @@ async function enviar() {
     return;
   }
   mensaje(resultado.mensaje, 'error');
+  if (resultado.borrarPin) {
+    const campo = panel().querySelector('#pedido-pin');
+    campo.value = '';
+    campo.focus();
+  }
   if (resultado.refrescarCarta) alRefrescar();
   render();
 }

@@ -80,8 +80,11 @@ STATUS = fixture("order_status")["body"]
 
 class ContractMatrixTest(unittest.TestCase):
     def test_version_fijada(self):
-        self.assertEqual(SPEC["info"]["version"], "0.3.1-orders-mesa")
-        self.assertIn("mesaId", SPEC["components"]["schemas"]["OrderRequest"]["properties"])
+        self.assertEqual(SPEC["info"]["version"], "0.4.0-qr-mesa")
+        propiedades = SPEC["components"]["schemas"]["OrderRequest"]["properties"]
+        self.assertNotIn("mesaId", propiedades)  # ADR-0020: la mesa no viaja como id en claro
+        self.assertIn("mesaToken", propiedades)
+        self.assertIn("mesaPin", propiedades)
         self.assertEqual(SPEC["x-pinned"]["version"], SPEC["info"]["version"])
         self.assertTrue(SPEC["x-pinned"]["platformCommit"])
 
@@ -101,14 +104,16 @@ class ContractMatrixTest(unittest.TestCase):
     def test_fixtures_son_reales_y_traen_los_codigos_esperados(self):
         esperados = {"catalog": 200, "catalog_304": 304, "categories": 200, "availability": 200, "catalog_401": 401,
                      "order_202": 202, "order_409": 409, "order_422": 422, "order_422_pii": 422,
-                     "order_status": 200, "order_404": 404}
+                     "order_status": 200, "order_404": 404, "order_202_mesa": 202, "order_409_mesa_ocupada": 409,
+                     "order_422_qr_invalido": 422, "order_422_pin_incorrecto": 422, "order_429_mesa_bloqueada": 429,
+                     "order_422_mesa_en_claro": 422}
         for nombre, status in esperados.items():
             captura = fixture(nombre)
             self.assertEqual(captura["status"], status, nombre)
             self.assertIn("respuesta HTTP real", captura["origen"], nombre)
 
     def test_fixtures_publicos_no_traen_campos_sensibles(self):
-        for nombre in ("catalog", "categories", "availability", "order_202", "order_status"):
+        for nombre in ("catalog", "categories", "availability", "order_202", "order_202_mesa", "order_status"):
             blob = json.dumps(fixture(nombre)["body"]).lower()
             for palabra in PROHIBIDOS:
                 self.assertNotIn(palabra, blob, f"{nombre} trae {palabra}")
@@ -135,12 +140,21 @@ class ContractMatrixTest(unittest.TestCase):
             return urllib.error.HTTPError("u", captura["status"], "x", {}, io.BytesIO(raw))
 
         with mock.patch.dict("os.environ", {"PUBLIC_API_TOKEN": "t" * 20}):
-            for nombre, status in (("order_409", 409), ("order_422", 422), ("order_422_pii", 422), ("order_404", 404)):
+            codigos = {"order_409_mesa_ocupada": "mesa_ocupada", "order_422_qr_invalido": "qr_invalido",
+                       "order_422_pin_incorrecto": "pin_incorrecto", "order_429_mesa_bloqueada": "mesa_bloqueada",
+                       "order_409": "clave_reutilizada", "order_422": "pedido_invalido"}
+            for nombre, status in (("order_409", 409), ("order_422", 422), ("order_422_pii", 422), ("order_404", 404),
+                                   ("order_409_mesa_ocupada", 409), ("order_422_qr_invalido", 422),
+                                   ("order_422_pin_incorrecto", 422), ("order_429_mesa_bloqueada", 429)):
                 with mock.patch("urllib.request.urlopen", side_effect=http_error(nombre)):
                     got, body = orders.create_order(b'{"items": []}', "clave-estable-1")
+                if nombre in codigos:
+                    self.assertEqual(body["codigo"], codigos[nombre], nombre)
                 self.assertEqual(got, status, nombre)
                 self.assertNotIn("la clave ya fue usada", json.dumps(body))
                 self.assertNotIn("producto no disponible", json.dumps(body))
+                self.assertNotIn("La mesa ya tiene una cuenta", json.dumps(body))   # el detalle interno no sale al navegador
+                self.assertNotIn("PIN incorrecto", json.dumps(body))
 
     def test_el_validador_detecta_fugas_y_cambios(self):
         con_costo = json.loads(json.dumps(CATALOG))

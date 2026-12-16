@@ -239,6 +239,10 @@ Ideal con aceite de oliva y pan pita, o sobre huevos, palta, carnes y verduras.<
       <ul id="pedido-lineas" class="pedido-lineas"></ul>
       <label for="pedido-nombre">Tu nombre (opcional)</label>
       <input id="pedido-nombre" name="nombre" maxlength="40" autocomplete="given-name">
+      <div id="pedido-pin-bloque" hidden>
+        <label for="pedido-pin">PIN de tu mesa (4 dígitos, está en la mesa)</label>
+        <input id="pedido-pin" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off">
+      </div>
       <p class="field-help">Pagas en el local al retirar. No pedimos correo ni teléfono.</p>
       <button type="submit" id="pedido-enviar" class="button">Enviar pedido</button>
     </form>

@@ -49,6 +49,10 @@ class FakePlatform(BaseHTTPRequestHandler):
                                   self.headers.get("Idempotency-Key"), self.rfile.read(length)))
         if FakePlatform.mode == "down":
             self._send(503, {"detail": "interno secreto"})
+        elif FakePlatform.mode == "mesa_ocupada":
+            self._send(409, {"detail": {"codigo": "mesa_ocupada", "detalle": "SQL interno de la mesa"}})
+        elif FakePlatform.mode == "bloqueada":
+            self._send(429, {"detail": {"codigo": "mesa_bloqueada", "detalle": "detalle interno"}})
         elif FakePlatform.mode == "conflict":
             self._send(409, {"detail": {"codigo": "clave_reutilizada", "detalle": "SQL interno"}})
         else:
@@ -140,6 +144,25 @@ class OrdersTest(unittest.TestCase):
             status, _ = self.post()
         self.assertEqual(status, 405)
         self.assertEqual(FakePlatform.seen, [])
+
+    def test_limite_de_envios_por_ip(self):
+        with mock.patch.dict(os.environ, {"ORDERS_RATE_MAX": "3"}):
+            server = load("server")
+            edge = serve(server.Handler)
+            self.addCleanup(edge.shutdown)
+            self.url = f"http://127.0.0.1:{edge.server_address[1]}"
+            estados = [self.post(key=f"clave-estable-{i}")[0] for i in range(5)]
+        self.assertEqual(estados, [202, 202, 202, 429, 429])
+        self.assertEqual(len(FakePlatform.seen), 3)   # los rechazados por el limite nunca llegan a platform
+
+    def test_codigos_del_qr_llegan_al_navegador_sin_detalle_interno(self):
+        FakePlatform.mode = "mesa_ocupada"
+        status, body = self.post()
+        self.assertEqual((status, body["codigo"]), (409, "mesa_ocupada"))
+        self.assertNotIn("detalle", json.dumps(body))
+        FakePlatform.mode = "bloqueada"
+        status, body = self.post()
+        self.assertEqual((status, body["codigo"]), (429, "mesa_bloqueada"))
 
 
 if __name__ == "__main__":
