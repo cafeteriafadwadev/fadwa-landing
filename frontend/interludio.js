@@ -39,7 +39,9 @@ async function refresh() {
       const menu = categories.filter(category => category.items.length);
       $('.chips').innerHTML = renderInterludioNav(menu);
       $('#menu-sections').innerHTML = menu.length ? renderInterludioSections(menu) : '<p>Pronto tendremos nuevos sabores para ti.</p>';
-      $('.menu-count').textContent = `${menu.reduce((n, c) => n + c.items.length, 0)} sabores por descubrir`;
+      const nSabores = menu.reduce((n, c) => n + c.items.length, 0);
+      $('.menu-count').textContent =
+        nSabores === 1 ? '1 sabor por descubrir' : `${nSabores} sabores por descubrir`;
       activeId = '';
       updateActiveSection();
       previous = next;

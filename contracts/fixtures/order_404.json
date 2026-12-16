@@ -1,0 +1,7 @@
+{
+  "body": {
+    "detail": "no_encontrado"
+  },
+  "origen": "respuesta HTTP real de platform; solo se sanearon orderToken y createdAt",
+  "status": 404
+}

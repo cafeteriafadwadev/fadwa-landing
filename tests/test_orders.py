@@ -1,0 +1,146 @@
+"""Pedidos en el borde: reenvio sin estado, 503 sin inventar, apagado por defecto."""
+import json
+import os
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load(name):
+    import importlib.util
+    import sys
+    sys.path.insert(0, str(ROOT / "backend"))
+    spec = importlib.util.spec_from_file_location(name, ROOT / "backend" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def serve(handler_cls):
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler_cls)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+class FakePlatform(BaseHTTPRequestHandler):
+    seen = []
+    mode = "ok"
+
+    def log_message(self, *a):
+        return
+
+    def _send(self, status, body):
+        raw = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        FakePlatform.seen.append((self.path, self.headers.get("Authorization"),
+                                  self.headers.get("Idempotency-Key"), self.rfile.read(length)))
+        if FakePlatform.mode == "down":
+            self._send(503, {"detail": "interno secreto"})
+        elif FakePlatform.mode == "conflict":
+            self._send(409, {"detail": {"codigo": "clave_reutilizada", "detalle": "SQL interno"}})
+        else:
+            self._send(202, {"orderToken": "T" * 32, "status": "recibido", "total": 4400,
+                             "currency": "CLP", "catalogRevision": 1})
+
+    def do_GET(self):
+        self._send(200, {"status": "en_preparacion", "items": [], "catalogRevision": 1,
+                         "createdAt": "2026-12-16T00:00:00+00:00"})
+
+
+class OrdersTest(unittest.TestCase):
+    def setUp(self):
+        FakePlatform.seen, FakePlatform.mode = [], "ok"
+        self.platform = serve(FakePlatform)
+        self.addCleanup(self.platform.shutdown)
+        env = {"ORDERS_ENABLED": "1", "PUBLIC_API_TOKEN": "tok-servicio-de-prueba",
+               "PLATFORM_PUBLIC_URL": f"http://127.0.0.1:{self.platform.server_address[1]}"}
+        patcher = mock.patch.dict(os.environ, env)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        server = load("server")
+        self.edge = serve(server.Handler)
+        self.addCleanup(self.edge.shutdown)
+        self.url = f"http://127.0.0.1:{self.edge.server_address[1]}"
+
+    def post(self, body=b'{"items":[{"id":"espresso","quantity":2}]}', key="clave-estable-1"):
+        headers = {"Content-Type": "application/json"}
+        if key:
+            headers["Idempotency-Key"] = key
+        request = urllib.request.Request(self.url + "/api/pedidos", data=body, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=5) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read())
+
+    def test_reenvia_con_credencial_de_servicio_y_clave(self):
+        status, body = self.post()
+        self.assertEqual(status, 202)
+        self.assertEqual(body["orderToken"], "T" * 32)
+        path, auth, key, raw = FakePlatform.seen[0]
+        self.assertEqual(path, "/api/v1/public/orders")
+        self.assertEqual(auth, "Bearer tok-servicio-de-prueba")
+        self.assertEqual(key, "clave-estable-1")
+        self.assertEqual(json.loads(raw)["items"][0]["quantity"], 2)
+
+    def test_sin_clave_no_llega_a_platform(self):
+        status, _ = self.post(key=None)
+        self.assertEqual(status, 400)
+        self.assertEqual(FakePlatform.seen, [])
+
+    def test_platform_caida_da_503_sin_detalle_interno_ni_pedido_local(self):
+        FakePlatform.mode = "down"
+        status, body = self.post()
+        self.assertEqual(status, 503)
+        self.assertNotIn("orderToken", body)
+        self.assertNotIn("secreto", json.dumps(body))
+
+    def test_platform_inalcanzable_da_503(self):
+        self.platform.shutdown()
+        self.platform.server_close()
+        status, body = self.post()
+        self.assertEqual(status, 503)
+        self.assertNotIn("orderToken", body)
+
+    def test_409_no_filtra_detalle_interno(self):
+        FakePlatform.mode = "conflict"
+        status, body = self.post()
+        self.assertEqual(status, 409)
+        self.assertNotIn("SQL", json.dumps(body))
+
+    def test_sin_token_de_servicio_no_inventa(self):
+        with mock.patch.dict(os.environ, {"PUBLIC_API_TOKEN": ""}):
+            status, _ = self.post()
+        self.assertEqual(status, 503)
+        self.assertEqual(FakePlatform.seen, [])
+
+    def test_seguimiento_valida_forma_del_token(self):
+        request = urllib.request.Request(self.url + "/api/pedidos/" + "A" * 32)
+        with urllib.request.urlopen(request, timeout=5) as r:
+            self.assertEqual(json.loads(r.read())["status"], "en_preparacion")
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(self.url + "/api/pedidos/../admin", timeout=5)
+        self.assertEqual(caught.exception.code, 404)
+
+    def test_apagado_por_defecto(self):
+        with mock.patch.dict(os.environ, {"ORDERS_ENABLED": "0"}):
+            status, _ = self.post()
+        self.assertEqual(status, 405)
+        self.assertEqual(FakePlatform.seen, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

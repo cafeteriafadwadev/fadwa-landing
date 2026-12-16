@@ -1,10 +1,12 @@
 import json
+import os
 import threading
 import unittest
 import urllib.error
 import urllib.request
-from http.server import ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -64,12 +66,129 @@ class MenuProjectionTest(unittest.TestCase):
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/health") as response:
                 body = json.loads(response.read().decode())
             self.assertEqual(body["catalog"], "not-owned")
+            self.assertEqual(body["menuSource"], "legacy")
             self.assertEqual(body["menu"], "read-only-upstream")
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/carta.html") as response:
                 self.assertEqual(response.status, 200)
                 self.assertIn(b"carta", response.read().lower())
         finally:
             httpd.shutdown()
+
+    def test_dual_read_platform_adapta_catalog_sin_secretos(self):
+        menu = load("menu")
+        platform_payload = {
+            "sucursalId": "CENTRO",
+            "categories": [{
+                "id": "barra",
+                "title": "Barra",
+                "items": [{
+                    "id": "espresso",
+                    "title": "Espresso",
+                    "price": 2200,
+                    "currency": "CLP",
+                    "revision": 1,
+                    "categoryId": "barra",
+                    "active": True,
+                    "cost": 100,
+                    "stock": 5,
+                }],
+            }],
+        }
+
+        class FakeHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                raw = json.dumps(platform_payload).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+            def log_message(self, *args):
+                return
+
+        upstream = ThreadingHTTPServer(("127.0.0.1", 0), FakeHandler)
+        threading.Thread(target=upstream.serve_forever, daemon=True).start()
+        port = upstream.server_address[1]
+        env = {
+            "MENU_SOURCE": "platform",
+            "PLATFORM_PUBLIC_URL": f"http://127.0.0.1:{port}",
+            "PUBLIC_API_TOKEN": "token-de-prueba",
+        }
+        try:
+            with mock.patch.dict(os.environ, env, clear=False):
+                projected = menu.fetch_public_menu()
+            blob = json.dumps(projected)
+            self.assertNotIn("cost", blob)
+            self.assertNotIn("stock", blob)
+            self.assertEqual(projected["source"], "platform-public-catalog")
+            self.assertEqual(projected["categories"][0]["items"][0]["price"], 2200)
+            self.assertFalse(projected["writable"])
+        finally:
+            upstream.shutdown()
+
+    def test_dual_read_platform_5xx_no_inventa_carta(self):
+        menu = load("menu")
+
+        class FailHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(503)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(b'{"detail":"caido"}')
+
+            def log_message(self, *args):
+                return
+
+        upstream = ThreadingHTTPServer(("127.0.0.1", 0), FailHandler)
+        threading.Thread(target=upstream.serve_forever, daemon=True).start()
+        port = upstream.server_address[1]
+        env = {
+            "MENU_SOURCE": "platform",
+            "PLATFORM_PUBLIC_URL": f"http://127.0.0.1:{port}",
+            "PUBLIC_API_TOKEN": "token-de-prueba",
+        }
+        try:
+            with mock.patch.dict(os.environ, env, clear=False):
+                with self.assertRaises(menu.MenuUpstreamError):
+                    menu.fetch_public_menu()
+        finally:
+            upstream.shutdown()
+
+    def test_servidor_platform_502_si_upstream_falla(self):
+        import sys
+        sys.path.insert(0, str(ROOT / "backend"))
+        server = load("server")
+        menu = load("menu")
+
+        class FailHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(500)
+                self.end_headers()
+
+            def log_message(self, *args):
+                return
+
+        upstream = ThreadingHTTPServer(("127.0.0.1", 0), FailHandler)
+        threading.Thread(target=upstream.serve_forever, daemon=True).start()
+        up_port = upstream.server_address[1]
+
+        env = {
+            "MENU_SOURCE": "platform",
+            "PLATFORM_PUBLIC_URL": f"http://127.0.0.1:{up_port}",
+            "PUBLIC_API_TOKEN": "token-de-prueba",
+        }
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        port = httpd.server_address[1]
+        try:
+            with mock.patch.dict(os.environ, env, clear=False):
+                with self.assertRaises(urllib.error.HTTPError) as caught:
+                    urllib.request.urlopen(f"http://127.0.0.1:{port}/api/menu")
+                self.assertEqual(caught.exception.code, 502)
+        finally:
+            httpd.shutdown()
+            upstream.shutdown()
 
 
 if __name__ == "__main__":

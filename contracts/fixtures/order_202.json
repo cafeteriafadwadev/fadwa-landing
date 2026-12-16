@@ -1,0 +1,11 @@
+{
+  "body": {
+    "catalogRevision": 1,
+    "currency": "CLP",
+    "orderToken": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+    "status": "recibido",
+    "total": 8900
+  },
+  "origen": "respuesta HTTP real de platform; solo se sanearon orderToken y createdAt",
+  "status": 202
+}

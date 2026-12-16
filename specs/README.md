@@ -1,6 +1,6 @@
 # Especificaciones de este borde
 
-La maestra no se copia. Vive en `Fadwa_SDD_v1.1_2026-12-02`.
+La maestra no se copia. Vive en `../docs/sdd/Fadwa_SDD_v1.1_2026-12-02`.
 
 Este repositorio consume, no redefine:
 

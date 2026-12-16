@@ -233,5 +233,17 @@ Ideal con aceite de oliva y pan pita, o sobre huevos, palta, carnes y verduras.<
     </div>
   </main>
   <footer class="site-footer"><div class="page-width footer-inner"><div><p class="footer-brand">FADWA</p><p>Café Cultura · Chillán</p></div><p class="footer-message">Nos encontramos alrededor de la mesa.</p><a href="#inicio">Volver arriba <span aria-hidden="true">↑</span></a></div></footer>
+  <aside id="pedido-panel" class="pedido-panel" aria-label="Tu pedido" hidden>
+    <p id="pedido-resumen" class="pedido-resumen">Tu pedido</p>
+    <form id="pedido-form" novalidate>
+      <ul id="pedido-lineas" class="pedido-lineas"></ul>
+      <label for="pedido-nombre">Tu nombre (opcional)</label>
+      <input id="pedido-nombre" name="nombre" maxlength="40" autocomplete="given-name">
+      <p class="field-help">Pagas en el local al retirar. No pedimos correo ni teléfono.</p>
+      <button type="submit" id="pedido-enviar" class="button">Enviar pedido</button>
+    </form>
+    <div id="pedido-confirmacion" hidden></div>
+    <p id="pedido-mensaje" role="status" hidden></p>
+  </aside>
 </body>
 </html>

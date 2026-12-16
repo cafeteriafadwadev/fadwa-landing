@@ -1,0 +1,21 @@
+{
+  "body": {
+    "catalogRevision": 1,
+    "createdAt": "2026-01-01T00:00:00+00:00",
+    "items": [
+      {
+        "id": "espresso",
+        "quantity": 2,
+        "title": "Espresso"
+      },
+      {
+        "id": "falafel",
+        "quantity": 1,
+        "title": "Falafel"
+      }
+    ],
+    "status": "en_preparacion"
+  },
+  "origen": "respuesta HTTP real de platform; solo se sanearon orderToken y createdAt",
+  "status": 200
+}

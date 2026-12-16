@@ -1,20 +1,33 @@
 """Proyeccion de solo lectura del menu publico vigente.
 
 No guarda precios, no escribe la carta y no reenvia la administracion.
+Fuente: MENU_SOURCE=legacy (proxy www) o platform (/api/v1/public/catalog).
 """
 from __future__ import annotations
 
 import json
+import os
+import urllib.error
 import urllib.request
 
 DEFAULT_UPSTREAM = "https://www.cafeteriafadwa.com/api/menu"
+DEFAULT_PLATFORM_URL = "http://127.0.0.1:8000"
 MAX_BYTES = 2_000_000
 CATEGORY_KEYS = {"id", "title", "subtitle", "note", "extra", "items"}
-ITEM_KEYS = {"id", "title", "description", "price", "note", "variants", "active", "categoryId"}
+ITEM_KEYS = {"id", "title", "description", "price", "note", "variants", "active", "categoryId", "currency", "revision"}
 VARIANT_KEYS = {"name", "price"}
 
 
-def project_public(payload: dict) -> dict:
+class MenuUpstreamError(Exception):
+    """La fuente de carta no respondio o respondio mal."""
+
+
+def menu_source() -> str:
+    valor = (os.environ.get("MENU_SOURCE") or "legacy").strip().lower()
+    return valor if valor in ("legacy", "platform") else "legacy"
+
+
+def project_public(payload: dict, *, source: str = "public-menu-upstream") -> dict:
     if not isinstance(payload, dict) or not isinstance(payload.get("categories"), list):
         raise ValueError("el menu publico no trae categorias")
     categories = []
@@ -38,16 +51,64 @@ def project_public(payload: dict) -> dict:
         projected = {key: category[key] for key in CATEGORY_KEYS if key in category and key != "items"}
         projected["items"] = items
         categories.append(projected)
-    return {"categories": categories, "source": "public-menu-upstream", "writable": False}
+    return {"categories": categories, "source": source, "writable": False}
 
 
-def fetch_public_menu(url: str) -> dict:
-    request = urllib.request.Request(
-        url,
-        headers={"Accept": "application/json", "User-Agent": "FadwaLanding/1.0"},
-    )
-    with urllib.request.urlopen(request, timeout=8) as response:
-        raw = response.read(MAX_BYTES + 1)
+def _leer_json(url: str, headers: dict[str, str], timeout: float = 8.0) -> dict:
+    request = urllib.request.Request(url, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            if getattr(response, "status", 200) >= 500:
+                raise MenuUpstreamError("upstream 5xx")
+            raw = response.read(MAX_BYTES + 1)
+    except urllib.error.HTTPError as error:
+        if error.code >= 500:
+            raise MenuUpstreamError(f"upstream {error.code}") from error
+        raise MenuUpstreamError(f"upstream {error.code}") from error
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        raise MenuUpstreamError("upstream no disponible") from error
     if len(raw) > MAX_BYTES:
         raise ValueError("el menu publico supera el tamano admitido")
-    return project_public(json.loads(raw.decode("utf-8")))
+    return json.loads(raw.decode("utf-8"))
+
+
+def fetch_legacy_menu(url: str) -> dict:
+    payload = _leer_json(
+        url,
+        {"Accept": "application/json", "User-Agent": "FadwaLanding/1.0"},
+    )
+    return project_public(payload, source="public-menu-upstream")
+
+
+def platform_catalog_url() -> str:
+    base = (os.environ.get("PLATFORM_PUBLIC_URL") or os.environ.get("BACKEND_URL") or DEFAULT_PLATFORM_URL).rstrip("/")
+    return f"{base}/api/v1/public/catalog"
+
+
+def fetch_platform_menu() -> dict:
+    token = (os.environ.get("PUBLIC_API_TOKEN") or "").strip()
+    if not token:
+        raise MenuUpstreamError("PUBLIC_API_TOKEN no configurado")
+    payload = _leer_json(
+        platform_catalog_url(),
+        {
+            "Accept": "application/json",
+            "User-Agent": "FadwaLanding/1.0",
+            "Authorization": f"Bearer {token}",
+        },
+    )
+    # Adaptar al shape que carta.js ya espera (categories[].items[]).
+    return project_public(payload, source="platform-public-catalog")
+
+
+def fetch_public_menu(url: str | None = None) -> dict:
+    if menu_source() == "platform":
+        return fetch_platform_menu()
+    if not url:
+        url = os.environ.get("MENU_UPSTREAM", DEFAULT_UPSTREAM)
+    return fetch_legacy_menu(url)
+
+
+# Compatibilidad con imports previos
+def fetch_public_menu_legacy(url: str) -> dict:
+    return fetch_legacy_menu(url)

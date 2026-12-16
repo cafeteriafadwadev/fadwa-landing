@@ -1,0 +1,30 @@
+{
+  "body": {
+    "catalogRevision": 1,
+    "items": [
+      {
+        "id": "turco",
+        "status": "disponible"
+      },
+      {
+        "id": "espresso",
+        "status": "disponible"
+      },
+      {
+        "id": "falafel",
+        "status": "disponible"
+      },
+      {
+        "id": "agotado",
+        "status": "agotado"
+      },
+      {
+        "id": "nuevo",
+        "status": "no_publicado"
+      }
+    ],
+    "sucursalId": "CENTRO"
+  },
+  "origen": "respuesta HTTP real de platform; solo se sanearon orderToken y createdAt",
+  "status": 200
+}

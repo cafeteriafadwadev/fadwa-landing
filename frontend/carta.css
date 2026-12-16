@@ -29,3 +29,19 @@ textarea,select{font:inherit;color:inherit}textarea:focus-visible,select:focus-v
 .credentials-form fieldset>.button{margin-top:22px}
 #auth-error,#password-error{color:#963e32;font-size:14px}
 @media(max-width:600px){body:has(.admin-main) .site-header{gap:18px;padding-block:20px;align-items:flex-start}body:has(.admin-main) .header-links{flex-wrap:wrap;justify-content:flex-end;gap:8px 14px}body:has(.admin-main) .header-links>a:first-child{display:inline}}
+
+/* Pedido publico (RF-050): solo visible con ORDERS_ENABLED + MENU_SOURCE=platform. */
+.add-item{margin-top:14px}
+.pedido-panel{position:fixed;right:20px;bottom:20px;z-index:6;width:min(340px,calc(100% - 40px));max-height:70dvh;overflow-y:auto;background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:18px;box-shadow:0 10px 40px #36211426}
+.pedido-resumen{font:600 22px var(--serif);margin:0 0 10px}
+.pedido-lineas{list-style:none;margin:0 0 12px;padding:0}
+.pedido-lineas li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.pedido-cant{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.pedido-panel label{display:block;font-size:13px;margin:12px 0 5px}
+.pedido-panel input{width:100%;border:1px solid var(--line);background:white;padding:9px 11px;border-radius:3px;min-height:44px}
+.pedido-panel .button{width:100%;margin-top:12px}
+#pedido-mensaje{font-size:14px;margin:12px 0 0;color:var(--teal)}
+#pedido-mensaje[data-tipo=error]{color:#963e32}
+.pedido-panel code{font-size:12px;word-break:break-all}
+@media(max-width:760px){.pedido-panel{bottom:calc(128px + env(safe-area-inset-bottom,0px));right:12px;width:calc(100% - 24px);max-height:55dvh}}
+@media print{.pedido-panel,.add-item{display:none!important}}

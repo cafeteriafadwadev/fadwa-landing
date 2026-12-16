@@ -1,0 +1,10 @@
+{
+  "body": {
+    "detail": {
+      "codigo": "pedido_invalido",
+      "detalle": "el pedido solo admite items, name y mesaId"
+    }
+  },
+  "origen": "respuesta HTTP real de platform; solo se sanearon orderToken y createdAt",
+  "status": 422
+}

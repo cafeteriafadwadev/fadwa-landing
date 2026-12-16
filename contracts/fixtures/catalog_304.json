@@ -1,0 +1,5 @@
+{
+  "body": null,
+  "origen": "respuesta HTTP real de platform; solo se sanearon orderToken y createdAt",
+  "status": 304
+}
