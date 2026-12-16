@@ -81,7 +81,7 @@ def fetch_legacy_menu(url: str) -> dict:
 
 
 def platform_catalog_url() -> str:
-    base = (os.environ.get("PLATFORM_PUBLIC_URL") or DEFAULT_PLATFORM_URL).rstrip("/")
+    base = (os.environ.get("PLATFORM_PUBLIC_URL") or os.environ.get("BACKEND_URL") or DEFAULT_PLATFORM_URL).rstrip("/")
     return f"{base}/api/v1/public/catalog"
 
 

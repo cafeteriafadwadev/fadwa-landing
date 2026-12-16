@@ -24,7 +24,7 @@ def enabled() -> bool:
 
 
 def _base() -> str:
-    return (os.environ.get("PLATFORM_PUBLIC_URL") or "http://127.0.0.1:8000").rstrip("/")
+    return (os.environ.get("PLATFORM_PUBLIC_URL") or os.environ.get("BACKEND_URL") or "http://127.0.0.1:8000").rstrip("/")
 
 
 def _call(method: str, path: str, headers: dict[str, str], body: bytes | None = None) -> tuple[int, dict]:

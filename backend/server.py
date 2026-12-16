@@ -133,6 +133,9 @@ def content_type(path: Path) -> str:
 
 
 def main() -> None:
+    import entorno
+
+    entorno.cargar()  # .env universal del workspace; no pisa variables reales ni carga en Railway/CI
     port = int(os.environ.get("PORT", "8080"))
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     server.serve_forever()
