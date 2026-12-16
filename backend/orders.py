@@ -16,6 +16,10 @@ import urllib.request
 MAX_BODY = 4096
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 KEY_RE = re.compile(r"^[A-Za-z0-9._:-]{8,128}$")
+MENSAJES = {404: "no encontrado", 409: "conflicto con el estado del pedido o de la mesa", 422: "pedido no valido",
+            429: "demasiados intentos"}
+CODIGOS = {409: ("clave_reutilizada", "mesa_ocupada", "qr_cerrado"), 422: ("pedido_invalido", "qr_invalido", "pin_incorrecto"),
+           429: ("mesa_bloqueada",)}
 UNAVAILABLE = (503, {"error": "los pedidos no estan disponibles ahora; no se guardo nada"})
 
 
@@ -49,10 +53,11 @@ def _call(method: str, path: str, headers: dict[str, str], body: bytes | None = 
         except ValueError:
             detail = {}
         # Solo pasan codigos de negocio conocidos; el detalle interno de platform no sale al navegador.
-        if error.code in (404, 409, 422):
+        if error.code in MENSAJES:
             codigo = (detail.get("detail") or {}).get("codigo") if isinstance(detail.get("detail"), dict) else None
-            return error.code, {"error": {404: "no encontrado", 409: "clave reutilizada con otro pedido",
-                                           422: "pedido no valido"}[error.code], "codigo": codigo}
+            if codigo not in CODIGOS.get(error.code, ()):
+                codigo = None
+            return error.code, {"error": MENSAJES[error.code], "codigo": codigo}
         return UNAVAILABLE
     except (urllib.error.URLError, TimeoutError, OSError, ValueError):
         return UNAVAILABLE

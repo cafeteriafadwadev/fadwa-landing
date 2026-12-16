@@ -1,0 +1,10 @@
+{
+  "body": {
+    "detail": {
+      "codigo": "pin_incorrecto",
+      "detalle": "PIN incorrecto"
+    }
+  },
+  "origen": "respuesta HTTP real de platform; solo se sanearon orderToken y createdAt",
+  "status": 422
+}

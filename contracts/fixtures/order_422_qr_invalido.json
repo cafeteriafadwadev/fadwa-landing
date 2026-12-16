@@ -1,0 +1,10 @@
+{
+  "body": {
+    "detail": {
+      "codigo": "qr_invalido",
+      "detalle": "QR no válido"
+    }
+  },
+  "origen": "respuesta HTTP real de platform; solo se sanearon orderToken y createdAt",
+  "status": 422
+}

@@ -37,18 +37,24 @@ export function cantidadTotal(carrito) {
   return n;
 }
 
-export function mesaDeQuery(search) {
-  const raw = new URLSearchParams(search || '').get('mesa');
-  if (!raw || !/^[A-Za-z0-9_-]{1,32}$/.test(raw)) return null;
-  return raw;
+// La mesa NUNCA viaja como id suelto (ADR-0020): el QR trae `?m=<token firmado>`. El navegador no lo valida;
+// platform comprueba firma, vencimiento, rotacion y el PIN que el cliente lee en la mesa.
+export function qrDeQuery(search) {
+  const raw = new URLSearchParams(search || '').get('m');
+  return raw && /^[A-Za-z0-9_.-]{20,300}$/.test(raw) ? raw : null;
 }
 
-export function armarCuerpo(carrito, nombre, mesaId) {
+export const pinValido = pin => /^\d{4}$/.test(String(pin || ''));
+
+export function armarCuerpo(carrito, nombre, mesa) {
   const items = [...carrito.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, quantity]) => ({ id, quantity }));
   const cuerpo = { items };
   const limpio = String(nombre || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
   if (limpio) cuerpo.name = limpio;
-  if (mesaId) cuerpo.mesaId = mesaId;
+  if (mesa && mesa.token) {
+    cuerpo.mesaToken = mesa.token;
+    cuerpo.mesaPin = String(mesa.pin || '');
+  }
   return cuerpo;
 }
 
@@ -64,14 +70,23 @@ export function claveParaCuerpo(estado, cuerpo, generar = nuevaClave) {
 }
 
 export function interpretar(status, body) {
+  const codigo = body && typeof body.codigo === 'string' ? body.codigo : null;
   if (status === 202 && body && typeof body.orderToken === 'string') {
     return { tipo: 'ok', token: body.orderToken, total: body.total, mensaje: 'Pedido recibido. Pagas en el local al retirarlo.' };
   }
   if (status === 409) {
+    if (codigo === 'mesa_ocupada') return { tipo: 'mesa', mensaje: 'Esta mesa ya tiene una cuenta abierta. Pide en caja o a quien te atiende.' };
+    if (codigo === 'qr_cerrado') return { tipo: 'mesa', mensaje: 'El pedido por QR está cerrado en esta mesa. Pide en caja.' };
     return { tipo: 'conflicto', renovarClave: true, mensaje: 'Este intento ya se usó con otro pedido. Revisa tu pedido y envíalo de nuevo.' };
   }
   if (status === 422) {
+    if (codigo === 'qr_invalido') return { tipo: 'mesa', mensaje: 'Este QR no es válido o ya venció. Escanea de nuevo el QR de tu mesa.' };
+    if (codigo === 'pin_incorrecto') return { tipo: 'pin', borrarPin: true, mensaje: 'El PIN no es correcto. Míralo en tu mesa e inténtalo de nuevo.' };
     return { tipo: 'invalido', refrescarCarta: true, mensaje: 'Algún producto ya no está disponible. Actualizamos la carta; revisa tu pedido.' };
+  }
+  if (status === 429) {
+    if (codigo === 'mesa_bloqueada') return { tipo: 'mesa', borrarPin: true, mensaje: 'Demasiados intentos con el PIN. Esta mesa quedó bloqueada unos minutos; pide en caja.' };
+    return { tipo: 'limite', mensaje: 'Estás enviando muy seguido. Espera un minuto e inténtalo de nuevo.' };
   }
   if (status === 413 || status === 400) {
     return { tipo: 'invalido', mensaje: 'No pudimos leer tu pedido. Revisa los productos e inténtalo de nuevo.' };
