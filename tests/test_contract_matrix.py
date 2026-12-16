@@ -80,7 +80,8 @@ STATUS = fixture("order_status")["body"]
 
 class ContractMatrixTest(unittest.TestCase):
     def test_version_fijada(self):
-        self.assertEqual(SPEC["info"]["version"], "0.3.0-orders")
+        self.assertEqual(SPEC["info"]["version"], "0.3.1-orders-mesa")
+        self.assertIn("mesaId", SPEC["components"]["schemas"]["OrderRequest"]["properties"])
         self.assertEqual(SPEC["x-pinned"]["version"], SPEC["info"]["version"])
         self.assertTrue(SPEC["x-pinned"]["platformCommit"])
 

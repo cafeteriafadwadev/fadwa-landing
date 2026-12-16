@@ -121,6 +121,20 @@ class LogicTest(unittest.TestCase):
           console.log(JSON.stringify([L.tokenDeHash('#pedido=' + 'A'.repeat(32)), L.tokenDeHash('#pedido=../x'), L.tokenDeHash('')]));""")
         self.assertEqual(r, ["A" * 32, None, None])
 
+    def test_mesa_desde_query_y_cuerpo(self):
+        r = self.run_js("""
+          const c = new Map([['espresso', 1]]);
+          console.log(JSON.stringify({
+            ok: L.mesaDeQuery('?mesa=M1&x=1'),
+            mala: L.mesaDeQuery('?mesa=../x'),
+            cuerpo: L.armarCuerpo(c, '', 'M1'),
+            sin: L.armarCuerpo(c, ''),
+          }));""")
+        self.assertEqual(r["ok"], "M1")
+        self.assertIsNone(r["mala"])
+        self.assertEqual(r["cuerpo"], {"items": [{"id": "espresso", "quantity": 1}], "mesaId": "M1"})
+        self.assertEqual(r["sin"], {"items": [{"id": "espresso", "quantity": 1}]})
+
 
 if __name__ == "__main__":
     unittest.main()

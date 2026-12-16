@@ -34,7 +34,9 @@ async function refresh() {
       const menu = categories.filter(category => category.items.length);
       document.querySelector('.categories').innerHTML = renderNav(menu);
       document.querySelector('#menu-sections').innerHTML = menu.length ? renderSections(menu, { orderable: puedePedir }) : '<p>Pronto tendremos nuevos sabores para ti.</p>';
-      document.querySelector('.menu-count').textContent = `${menu.reduce((n, c) => n + c.items.length, 0)} sabores por descubrir`;
+      const nSabores = menu.reduce((n, c) => n + c.items.length, 0);
+      document.querySelector('.menu-count').textContent =
+        nSabores === 1 ? '1 sabor por descubrir' : `${nSabores} sabores por descubrir`;
       previous = next + String(puedePedir);
       if (puedePedir) actualizarCatalogo(menu);
       updateActiveCategory();

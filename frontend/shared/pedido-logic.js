@@ -37,11 +37,18 @@ export function cantidadTotal(carrito) {
   return n;
 }
 
-export function armarCuerpo(carrito, nombre) {
+export function mesaDeQuery(search) {
+  const raw = new URLSearchParams(search || '').get('mesa');
+  if (!raw || !/^[A-Za-z0-9_-]{1,32}$/.test(raw)) return null;
+  return raw;
+}
+
+export function armarCuerpo(carrito, nombre, mesaId) {
   const items = [...carrito.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, quantity]) => ({ id, quantity }));
   const cuerpo = { items };
   const limpio = String(nombre || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
   if (limpio) cuerpo.name = limpio;
+  if (mesaId) cuerpo.mesaId = mesaId;
   return cuerpo;
 }
 

@@ -1,12 +1,15 @@
 import { escape, money } from './shared/render.js';
 import {
   agregar, quitar, cantidadTotal, armarCuerpo, claveParaCuerpo, interpretar, tokenDeHash, etiquetaEstado,
+  mesaDeQuery,
 } from './shared/pedido-logic.js';
 
 // Pedido publico (RF-050). Solo se activa si /api/config dice ordersEnabled. Sin persistencia local.
+// Mesa: viene del QR (?mesa=M1). Sin mesa = mostrador. Platform valida que pertenezca a la sucursal.
 const carrito = new Map();
 const catalogo = new Map();
 const claveEstado = { firma: null, clave: null };
+const mesaId = mesaDeQuery(location.search);
 let enviando = false;
 let seguimiento = null;
 let alRefrescar = () => {};
@@ -24,7 +27,8 @@ function render() {
     return `<li><span>${escape(titulo)}</span><span class="pedido-cant"><button type="button" class="text-button" data-quitar="${escape(id)}" aria-label="Quitar uno de ${escape(titulo)}">−</button>${q}<button type="button" class="text-button" data-sumar="${escape(id)}" aria-label="Agregar uno de ${escape(titulo)}">+</button></span></li>`;
   }).join('');
   el.querySelector('#pedido-lineas').innerHTML = lineas;
-  el.querySelector('#pedido-resumen').textContent = n ? `Tu pedido · ${n} ${n === 1 ? 'producto' : 'productos'}` : 'Tu pedido';
+  const base = n ? `Tu pedido · ${n} ${n === 1 ? 'producto' : 'productos'}` : 'Tu pedido';
+  el.querySelector('#pedido-resumen').textContent = mesaId ? `${base} · mesa ${mesaId}` : base;
   el.querySelector('#pedido-enviar').disabled = enviando || n === 0;
 }
 
@@ -37,7 +41,7 @@ function mensaje(texto, tipo = '') {
 
 async function enviar() {
   if (enviando || !carrito.size) return;
-  const cuerpo = armarCuerpo(carrito, panel().querySelector('#pedido-nombre').value);
+  const cuerpo = armarCuerpo(carrito, panel().querySelector('#pedido-nombre').value, mesaId);
   const clave = claveParaCuerpo(claveEstado, cuerpo);
   enviando = true;
   render();
