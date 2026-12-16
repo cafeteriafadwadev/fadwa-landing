@@ -8,7 +8,7 @@ La carta vigente sigue en https://www.cafeteriafadwa.com/ . Este arbol esta desp
 
 `frontend/` contiene el cliente publico observado el 2026-12-02: portada, carta, Interludio y administracion. La carta pide `GET /api/menu` al mismo host.
 
-Diagnostico: `../../fase-0/`. Contrato canonico: `../fadwa-platform/contracts/public-api.yaml`. ADR: `../fadwa-platform/docs/adr/ADR-0019-api-publica-landing.md`.
+Diagnostico: `../docs/fase-0/`. Contrato canonico: `../fadwa-platform/contracts/public-api.yaml`. ADR: `../fadwa-platform/docs/adr/ADR-0019-api-publica-landing.md`.
 
 ## Que hay
 
