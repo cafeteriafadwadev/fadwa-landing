@@ -1,0 +1,65 @@
+{
+  "body": {
+    "catalogRevision": 1,
+    "categories": [
+      {
+        "id": "barra",
+        "items": [
+          {
+            "active": true,
+            "categoryId": "barra",
+            "currency": "CLP",
+            "id": "turco",
+            "price": 2500,
+            "revision": 1,
+            "title": "Café turco"
+          },
+          {
+            "active": true,
+            "categoryId": "barra",
+            "currency": "CLP",
+            "id": "espresso",
+            "price": 2200,
+            "revision": 1,
+            "title": "Espresso"
+          }
+        ],
+        "title": "Barra"
+      },
+      {
+        "id": "cocina",
+        "items": [
+          {
+            "active": true,
+            "categoryId": "cocina",
+            "currency": "CLP",
+            "id": "falafel",
+            "price": 4500,
+            "revision": 1,
+            "title": "Falafel"
+          }
+        ],
+        "title": "Cocina"
+      },
+      {
+        "id": "vitrina",
+        "items": [
+          {
+            "active": false,
+            "categoryId": "vitrina",
+            "currency": "CLP",
+            "id": "agotado",
+            "price": 3000,
+            "revision": 1,
+            "title": "Postre agotado"
+          }
+        ],
+        "title": "Vitrina"
+      }
+    ],
+    "sucursalId": "CENTRO"
+  },
+  "etag_presente": true,
+  "origen": "respuesta HTTP real de platform; solo se sanearon orderToken y createdAt",
+  "status": 200
+}

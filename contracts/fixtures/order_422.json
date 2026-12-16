@@ -1,0 +1,10 @@
+{
+  "body": {
+    "detail": {
+      "codigo": "pedido_invalido",
+      "detalle": "producto no disponible: agotado"
+    }
+  },
+  "origen": "respuesta HTTP real de platform; solo se sanearon orderToken y createdAt",
+  "status": 422
+}

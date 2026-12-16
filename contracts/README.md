@@ -2,15 +2,25 @@
 
 El OpenAPI canonico esta en `fadwa-platform/contracts/public-api.yaml` (dueña: platform).
 
-`platform-public-api.json` es una **copia fijada y de solo lectura** de esa version (campo `x-pinned`).
-No se edita a mano. Para actualizarla, regenerarla desde platform en un commit propio:
+Este directorio guarda una **copia fijada y de solo lectura**, generada desde un platform real:
+
+- `platform-public-api.json`: el OpenAPI de esa version (campo `x-pinned` con version y commit de platform).
+- `fixtures/*.json`: respuestas HTTP **reales** de platform (catalog, 304, 401, categories, availability,
+  orders 202/409/422/404 y seguimiento). Solo se sanean `orderToken` y `createdAt`; cada fixture lo declara en `origen`.
+
+No se editan a mano. Para regenerarlos (levanta platform sobre una base desechable, publica una revision, hace pedidos y captura):
 
 ```
-python -c "import yaml,json;d=yaml.safe_load(open('<platform>/contracts/public-api.yaml',encoding='utf-8'));d['x-pinned']={'source':'fadwa-platform contracts/public-api.yaml','platformCommit':'<sha>','version':d['info']['version']};json.dump(d,open('contracts/platform-public-api.json','w',encoding='utf-8'),ensure_ascii=False,indent=2,sort_keys=True)"
+cd <fadwa-platform>
+set DATABASE_URL_TEST=postgresql://<usuario>:<clave>@127.0.0.1:5433/postgres
+python scripts/regenerar_contrato_landing.py --landing <ruta a fadwa-landing>
 ```
 
-`tests/test_contract_matrix.py` valida los fixtures contra esta copia y falla si el contrato cambia algo que el borde usa
-o si un esquema declara costo, stock, receta o datos de personas. Los fixtures son escritos a mano segun el contrato;
-la prueba de que platform realmente responde asi esta en `fadwa-platform/servicio/public/tests/`.
+Luego correr `python -m unittest discover -s tests` aqui y commitear el cambio por separado, indicando el commit de platform.
 
-Estado: 0.3.0-orders, servidor real en platform (PR #176). Pedidos apagados por defecto (`ORDERS_ENABLED`).
+`tests/test_contract_matrix.py` valida los fixtures contra la copia fijada, verifica que el catalogo publico solo trae lo publicado
+y que los errores reales de platform se traducen sin filtrar detalle interno. Falla si un esquema declara costo, stock, receta
+o datos de personas.
+
+Estado: 0.3.0-orders, servidor real en platform (PR #176). Pedidos apagados por defecto (`ORDERS_ENABLED`) y la pantalla solo
+aparece con `ORDERS_ENABLED=1` **y** `MENU_SOURCE=platform`.

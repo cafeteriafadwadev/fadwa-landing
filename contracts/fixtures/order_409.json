@@ -1,0 +1,10 @@
+{
+  "body": {
+    "detail": {
+      "codigo": "clave_reutilizada",
+      "detalle": "la clave ya fue usada con otro cuerpo"
+    }
+  },
+  "origen": "respuesta HTTP real de platform; solo se sanearon orderToken y createdAt",
+  "status": 409
+}

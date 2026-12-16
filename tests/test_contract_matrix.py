@@ -1,8 +1,9 @@
-"""Matriz de contrato (E): landing fija el OpenAPI publicado por platform y valida fixtures.
+"""Matriz de contrato (E): landing fija el OpenAPI publicado por platform y valida fixtures REALES.
 
 El contrato canonico vive en fadwa-platform. `contracts/platform-public-api.json` es una copia
 fijada (solo lectura, ver contracts/README.md). Si platform cambia el contrato, este archivo se
 regenera a proposito y estas pruebas dicen que rompe en el borde.
+Los fixtures los captura scripts/regenerar_contrato_landing.py de platform (respuestas HTTP reales).
 Validador minimo en stdlib (type, required, properties, additionalProperties, items, enum, min/max).
 """
 import json
@@ -64,23 +65,24 @@ def schema(name):
     return SPEC["components"]["schemas"][name]
 
 
-CATALOG = {
-    "sucursalId": "CENTRO", "catalogRevision": 2,
-    "categories": [{"id": "barra", "title": "Barra", "items": [
-        {"id": "espresso", "title": "Espresso", "price": 2800, "currency": "CLP",
-         "revision": 2, "categoryId": "barra", "active": True}]}],
-}
-AVAILABILITY = {"sucursalId": "CENTRO", "catalogRevision": 2,
-                "items": [{"id": "espresso", "status": "disponible"}, {"id": "otro", "status": "no_publicado"}]}
-ACCEPTED = {"orderToken": "T" * 32, "status": "recibido", "total": 4400, "currency": "CLP", "catalogRevision": 2}
-STATUS = {"status": "en_preparacion", "catalogRevision": 2, "createdAt": "2026-12-16T12:00:00+00:00",
-          "items": [{"id": "espresso", "title": "Espresso", "quantity": 2}]}
+FIXTURES = ROOT / "contracts" / "fixtures"
+
+
+def fixture(name):
+    return json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
+
+
+CATALOG = fixture("catalog")["body"]
+AVAILABILITY = fixture("availability")["body"]
+ACCEPTED = fixture("order_202")["body"]
+STATUS = fixture("order_status")["body"]
 
 
 class ContractMatrixTest(unittest.TestCase):
     def test_version_fijada(self):
         self.assertEqual(SPEC["info"]["version"], "0.3.0-orders")
         self.assertEqual(SPEC["x-pinned"]["version"], SPEC["info"]["version"])
+        self.assertTrue(SPEC["x-pinned"]["platformCommit"])
 
     def test_rutas_que_consume_el_borde_existen(self):
         for path in ("/api/v1/public/catalog", "/api/v1/public/availability",
@@ -94,6 +96,50 @@ class ContractMatrixTest(unittest.TestCase):
         for name, fixture in (("Catalog", CATALOG), ("Availability", AVAILABILITY),
                               ("OrderAccepted", ACCEPTED), ("OrderStatus", STATUS)):
             self.assertEqual(check(fixture, schema(name)), [], name)
+
+    def test_fixtures_son_reales_y_traen_los_codigos_esperados(self):
+        esperados = {"catalog": 200, "catalog_304": 304, "categories": 200, "availability": 200, "catalog_401": 401,
+                     "order_202": 202, "order_409": 409, "order_422": 422, "order_422_pii": 422,
+                     "order_status": 200, "order_404": 404}
+        for nombre, status in esperados.items():
+            captura = fixture(nombre)
+            self.assertEqual(captura["status"], status, nombre)
+            self.assertIn("respuesta HTTP real", captura["origen"], nombre)
+
+    def test_fixtures_publicos_no_traen_campos_sensibles(self):
+        for nombre in ("catalog", "categories", "availability", "order_202", "order_status"):
+            blob = json.dumps(fixture(nombre)["body"]).lower()
+            for palabra in PROHIBIDOS:
+                self.assertNotIn(palabra, blob, f"{nombre} trae {palabra}")
+
+    def test_catalogo_real_solo_muestra_lo_publicado(self):
+        ids = {i["id"] for c in CATALOG["categories"] for i in c["items"]}
+        self.assertNotIn("nuevo", ids)  # operativo en platform pero sin publicar
+        self.assertEqual(CATALOG["catalogRevision"], 1)
+        estados = {i["id"]: i["status"] for i in AVAILABILITY["items"]}
+        self.assertEqual(estados["nuevo"], "no_publicado")
+        self.assertEqual(estados["agotado"], "agotado")
+
+    def test_errores_reales_de_platform_se_traducen_sin_filtrar_detalle(self):
+        import sys
+        sys.path.insert(0, str(ROOT / "backend"))
+        import io
+        import urllib.error
+        from unittest import mock
+        import orders
+
+        def http_error(nombre):
+            captura = fixture(nombre)
+            raw = json.dumps(captura["body"]).encode()
+            return urllib.error.HTTPError("u", captura["status"], "x", {}, io.BytesIO(raw))
+
+        with mock.patch.dict("os.environ", {"PUBLIC_API_TOKEN": "t" * 20}):
+            for nombre, status in (("order_409", 409), ("order_422", 422), ("order_422_pii", 422), ("order_404", 404)):
+                with mock.patch("urllib.request.urlopen", side_effect=http_error(nombre)):
+                    got, body = orders.create_order(b'{"items": []}', "clave-estable-1")
+                self.assertEqual(got, status, nombre)
+                self.assertNotIn("la clave ya fue usada", json.dumps(body))
+                self.assertNotIn("producto no disponible", json.dumps(body))
 
     def test_el_validador_detecta_fugas_y_cambios(self):
         con_costo = json.loads(json.dumps(CATALOG))
@@ -114,8 +160,8 @@ class ContractMatrixTest(unittest.TestCase):
         sys.path.insert(0, str(ROOT / "backend"))
         import menu
         projected = menu.project_public(CATALOG, source="platform-public-catalog")
-        item = projected["categories"][0]["items"][0]
-        self.assertEqual((item["id"], item["price"], item["revision"]), ("espresso", 2800, 2))
+        items = {i["id"]: i for c in projected["categories"] for i in c["items"]}
+        self.assertEqual((items["espresso"]["price"], items["espresso"]["revision"]), (2200, 1))
         self.assertNotIn("cost", json.dumps(projected))
 
     def test_el_pedido_del_borde_cumple_la_solicitud(self):

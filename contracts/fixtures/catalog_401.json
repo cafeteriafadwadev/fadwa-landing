@@ -1,0 +1,7 @@
+{
+  "body": {
+    "detail": "servicio no autenticado"
+  },
+  "origen": "respuesta HTTP real de platform; solo se sanearon orderToken y createdAt",
+  "status": 401
+}

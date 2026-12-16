@@ -1,0 +1,20 @@
+{
+  "body": {
+    "categories": [
+      {
+        "id": "barra",
+        "title": "Barra"
+      },
+      {
+        "id": "cocina",
+        "title": "Cocina"
+      },
+      {
+        "id": "vitrina",
+        "title": "Vitrina"
+      }
+    ]
+  },
+  "origen": "respuesta HTTP real de platform; solo se sanearon orderToken y createdAt",
+  "status": 200
+}
