@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import orders
 from menu import DEFAULT_UPSTREAM, MenuUpstreamError, fetch_public_menu, menu_source
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,6 +62,10 @@ class Handler(BaseHTTPRequestHandler):
             except (MenuUpstreamError, ValueError, OSError):
                 self._json(502, {"error": "la carta vigente no respondio"})
             return
+        if path.startswith("/api/pedidos/") and orders.enabled():
+            status, body = orders.get_order(path.rsplit("/", 1)[-1])
+            self._json(status, body)
+            return
         if path.startswith("/api/"):
             self._json(404, {"error": "no publicado"})
             return
@@ -80,6 +85,18 @@ class Handler(BaseHTTPRequestHandler):
         self.do_GET()
 
     def do_POST(self) -> None:
+        if urlparse(self.path).path == "/api/pedidos" and orders.enabled():
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = -1
+            if length < 0 or length > orders.MAX_BODY:
+                self._json(413, {"error": "pedido demasiado grande"})
+                return
+            raw = self.rfile.read(length)
+            status, body = orders.create_order(raw, self.headers.get("Idempotency-Key"))
+            self._json(status, body)
+            return
         self._json(405, {"error": "este borde no escribe la carta"})
 
     def do_PUT(self) -> None:

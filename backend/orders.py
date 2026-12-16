@@ -1,0 +1,79 @@
+"""Pedidos publicos: el borde solo reenvia a platform (RF-050, RF-004).
+
+- No guarda pedidos, no calcula montos y no inventa respuesta: si platform no responde,
+  el cliente recibe 503 y no queda nada local.
+- La credencial de servicio vive solo aqui (PUBLIC_API_TOKEN); nunca llega al navegador.
+- Apagado por defecto: ORDERS_ENABLED=1 lo activa (decision explicita por ambiente).
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import urllib.error
+import urllib.request
+
+MAX_BODY = 4096
+TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+KEY_RE = re.compile(r"^[A-Za-z0-9._:-]{8,128}$")
+UNAVAILABLE = (503, {"error": "los pedidos no estan disponibles ahora; no se guardo nada"})
+
+
+def enabled() -> bool:
+    return (os.environ.get("ORDERS_ENABLED") or "").strip() == "1"
+
+
+def _base() -> str:
+    return (os.environ.get("PLATFORM_PUBLIC_URL") or "http://127.0.0.1:8000").rstrip("/")
+
+
+def _call(method: str, path: str, headers: dict[str, str], body: bytes | None = None) -> tuple[int, dict]:
+    token = (os.environ.get("PUBLIC_API_TOKEN") or "").strip()
+    if not token:
+        return UNAVAILABLE
+    request = urllib.request.Request(
+        _base() + path,
+        data=body,
+        method=method,
+        headers={"Accept": "application/json", "User-Agent": "FadwaLanding/1.0",
+                 "Authorization": f"Bearer {token}", **headers},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=8) as response:
+            return response.status, json.loads(response.read(MAX_BODY * 8).decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        if error.code >= 500:
+            return UNAVAILABLE
+        try:
+            detail = json.loads(error.read(MAX_BODY * 8).decode("utf-8"))
+        except ValueError:
+            detail = {}
+        # Solo pasan codigos de negocio conocidos; el detalle interno de platform no sale al navegador.
+        if error.code in (404, 409, 422):
+            codigo = (detail.get("detail") or {}).get("codigo") if isinstance(detail.get("detail"), dict) else None
+            return error.code, {"error": {404: "no encontrado", 409: "clave reutilizada con otro pedido",
+                                           422: "pedido no valido"}[error.code], "codigo": codigo}
+        return UNAVAILABLE
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        return UNAVAILABLE
+
+
+def create_order(raw_body: bytes, idempotency_key: str | None) -> tuple[int, dict]:
+    if not idempotency_key or not KEY_RE.match(idempotency_key):
+        return 400, {"error": "falta una Idempotency-Key valida"}
+    if len(raw_body) > MAX_BODY:
+        return 413, {"error": "pedido demasiado grande"}
+    try:
+        parsed = json.loads(raw_body.decode("utf-8"))
+    except ValueError:
+        return 400, {"error": "JSON invalido"}
+    if not isinstance(parsed, dict):
+        return 400, {"error": "JSON invalido"}
+    return _call("POST", "/api/v1/public/orders",
+                 {"Content-Type": "application/json", "Idempotency-Key": idempotency_key}, raw_body)
+
+
+def get_order(token: str) -> tuple[int, dict]:
+    if not TOKEN_RE.match(token):
+        return 404, {"error": "no encontrado"}
+    return _call("GET", f"/api/v1/public/orders/{token}", {})

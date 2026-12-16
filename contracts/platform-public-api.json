@@ -1,0 +1,502 @@
+{
+  "components": {
+    "schemas": {
+      "Availability": {
+        "additionalProperties": false,
+        "properties": {
+          "catalogRevision": {
+            "description": "Revisión publicada vigente (0 = nada publicado)",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityItem"
+            },
+            "type": "array"
+          },
+          "sucursalId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "sucursalId",
+          "catalogRevision"
+        ],
+        "type": "object"
+      },
+      "AvailabilityItem": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "disponible",
+              "agotado",
+              "no_publicado"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "type": "object"
+      },
+      "Catalog": {
+        "additionalProperties": false,
+        "properties": {
+          "catalogRevision": {
+            "description": "Revisión publicada vigente (0 = nada publicado)",
+            "type": "integer"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            },
+            "type": "array"
+          },
+          "sucursalId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "categories",
+          "sucursalId",
+          "catalogRevision"
+        ],
+        "type": "object"
+      },
+      "CatalogItem": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "categoryId": {
+            "cocina": null,
+            "description": "Estacion (barra",
+            "type": "string",
+            "vitrina)": null
+          },
+          "currency": {
+            "enum": [
+              "CLP"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "price": {
+            "description": "Precio entero CLP",
+            "type": "integer"
+          },
+          "revision": {
+            "description": "Version publicada",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "price",
+          "currency",
+          "revision",
+          "categoryId",
+          "active"
+        ],
+        "type": "object"
+      },
+      "Categories": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "categories"
+        ],
+        "type": "object"
+      },
+      "Category": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogItem"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "items"
+        ],
+        "type": "object"
+      },
+      "OrderAccepted": {
+        "additionalProperties": false,
+        "properties": {
+          "catalogRevision": {
+            "type": "integer"
+          },
+          "currency": {
+            "enum": [
+              "CLP"
+            ],
+            "type": "string"
+          },
+          "orderToken": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "recibido"
+            ],
+            "type": "string"
+          },
+          "total": {
+            "description": "CLP calculado por platform con la revision publicada",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "orderToken",
+          "status",
+          "total",
+          "currency",
+          "catalogRevision"
+        ],
+        "type": "object"
+      },
+      "OrderRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "maximum": 20,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "quantity"
+              ],
+              "type": "object"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "type": "array"
+          },
+          "name": {
+            "description": "Nombre de pila para llamar al cliente; sin contacto",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "OrderStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "catalogRevision": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "quantity"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "en_preparacion",
+              "listo",
+              "entregado",
+              "cancelado"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "items",
+          "catalogRevision",
+          "createdAt"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Lectura publica de catalogo y disponibilidad. Platform es la duena. Solo sale la ultima revision publicada (RF-010). Auth de servicio Bearer. Solo datos comerciales publicos: sin datos operativos internos ni PII. Ver fase-0/API_CONTRACTS.md y ADR-0019.\n",
+    "title": "Fadwa public contract",
+    "version": "0.3.0-orders"
+  },
+  "openapi": "3.0.3",
+  "paths": {
+    "/api/v1/public/availability": {
+      "get": {
+        "operationId": "getPublicAvailability",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Availability"
+                }
+              }
+            },
+            "description": "disponible, agotado o no_publicado"
+          },
+          "401": {
+            "description": "Servicio no autenticado"
+          }
+        },
+        "summary": "Senal comercial sin cantidades"
+      }
+    },
+    "/api/v1/public/catalog": {
+      "get": {
+        "operationId": "getPublicCatalog",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalog"
+                }
+              }
+            },
+            "description": "Proyeccion publica agrupada por estacion",
+            "headers": {
+              "ETag": {
+                "description": "Hash de pares producto/version",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Sin cambios (If-None-Match coincide con el ETag vigente)"
+          },
+          "401": {
+            "description": "Servicio no autenticado"
+          }
+        },
+        "summary": "Carta versionada de la sucursal publica"
+      }
+    },
+    "/api/v1/public/categories": {
+      "get": {
+        "operationId": "getPublicCategories",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Categories"
+                }
+              }
+            },
+            "description": "Categorias"
+          },
+          "401": {
+            "description": "Servicio no autenticado"
+          }
+        },
+        "summary": "Categorias publicadas (estaciones)"
+      }
+    },
+    "/api/v1/public/events": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Eventos"
+          }
+        },
+        "summary": "Eventos aprobados (propuesto)"
+      }
+    },
+    "/api/v1/public/orders": {
+      "post": {
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderAccepted"
+                }
+              }
+            },
+            "description": "Pedido aceptado; ya esta en cocina/caja. Misma clave y mismo cuerpo devuelve el mismo token."
+          },
+          "400": {
+            "description": "Falta Idempotency-Key"
+          },
+          "401": {
+            "description": "Servicio no autenticado"
+          },
+          "409": {
+            "description": "Clave reutilizada con otro cuerpo"
+          },
+          "422": {
+            "description": "Producto no publicado o no disponible, cantidad invalida o campo no admitido"
+          },
+          "503": {
+            "description": "Platform no disponible; el borde NO guarda el pedido ni lo inventa"
+          }
+        },
+        "summary": "Recibe un pedido publico en el nucleo real (RF-050). Pago en el local."
+      }
+    },
+    "/api/v1/public/orders/{token}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderStatus"
+                }
+              }
+            },
+            "description": "Estado derivado de la cocina"
+          },
+          "401": {
+            "description": "Servicio no autenticado"
+          },
+          "404": {
+            "description": "Token desconocido"
+          }
+        },
+        "summary": "Seguimiento por token opaco"
+      }
+    },
+    "/api/v1/public/promotions": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Promociones"
+          }
+        },
+        "summary": "Promociones aprobadas (propuesto)"
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "x-pinned": {
+    "platformCommit": "551e2d0",
+    "source": "cafeteriafadwadev/fadwa-platform contracts/public-api.yaml",
+    "version": "0.3.0-orders"
+  }
+}
