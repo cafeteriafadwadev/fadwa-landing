@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from menu import DEFAULT_UPSTREAM, fetch_public_menu
+from menu import DEFAULT_UPSTREAM, MenuUpstreamError, fetch_public_menu, menu_source
 
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = ROOT / "frontend"
@@ -50,13 +50,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/health":
             from health import health
             body = health()
-            body["menu"] = "read-only-upstream"
+            source = menu_source()
+            body["menu"] = "platform-public-catalog" if source == "platform" else "read-only-upstream"
+            body["menuSource"] = source
             self._json(200, body)
             return
         if path == "/api/menu":
             try:
                 self._json(200, fetch_public_menu(menu_url(parsed.query)))
-            except Exception:
+            except (MenuUpstreamError, ValueError, OSError):
                 self._json(502, {"error": "la carta vigente no respondio"})
             return
         if path.startswith("/api/"):
