@@ -161,6 +161,26 @@ class LogicTest(unittest.TestCase):
         for resultado in r.values():
             self.assertNotIn("PIN incorrecto", resultado["mensaje"].replace("El PIN no es correcto", ""))
 
+    def test_carrito_con_variantes_envia_variant_id(self):
+        render_url = (FRONT / "shared" / "render.js").as_uri()
+        r = self.run_js(f"""
+          import * as R from '{render_url}';
+          const c = new Map();
+          L.agregar(c, 'frio-1', 'var-grande');
+          L.agregar(c, 'frio-1', 'var-grande');
+          L.agregar(c, 'espresso');
+          const html = R.renderSections([{{
+            id: 'frios', title: 'Fríos',
+            items: [{{ id: 'frio-1', title: 'Iced Latte', active: true, variants: [{{ id: 'var-grande', name: 'Grande', price: 3800 }}] }}],
+          }}], {{ orderable: true }});
+          console.log(JSON.stringify({{ cuerpo: L.armarCuerpo(c, 'Ana'), html }}));""")
+        self.assertEqual(
+            r["cuerpo"],
+            {"items": [{"id": "espresso", "quantity": 1}, {"id": "frio-1", "quantity": 2, "variantId": "var-grande"}], "name": "Ana"},
+        )
+        self.assertIn('data-variant="var-grande"', r["html"])
+        self.assertIn("Agregar Grande", r["html"])
+
     def test_panel_pide_pin_solo_si_hay_qr(self):
         html = (FRONT / "carta.html").read_text(encoding="utf-8")
         self.assertRegex(html, r'<div id="pedido-pin-bloque"[^>]*\bhidden\b')

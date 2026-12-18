@@ -1,7 +1,7 @@
 import { escape, money } from './shared/render.js';
 import {
   agregar, quitar, cantidadTotal, armarCuerpo, claveParaCuerpo, interpretar, tokenDeHash, etiquetaEstado,
-  qrDeQuery, pinValido,
+  qrDeQuery, pinValido, parsearLinea,
 } from './shared/pedido-logic.js';
 
 // Pedido publico (RF-050). Solo se activa si /api/config dice ordersEnabled. Sin persistencia local.
@@ -21,10 +21,12 @@ function render() {
   if (!el) return;
   const n = cantidadTotal(carrito);
   el.hidden = n === 0 && !el.dataset.token;
-  const lineas = [...carrito.entries()].map(([id, q]) => {
+  const lineas = [...carrito.entries()].map(([clave, q]) => {
+    const { id, variantId } = parsearLinea(clave);
     const item = catalogo.get(id);
-    const titulo = item ? item.title : id;
-    return `<li><span>${escape(titulo)}</span><span class="pedido-cant"><button type="button" class="text-button" data-quitar="${escape(id)}" aria-label="Quitar uno de ${escape(titulo)}">−</button>${q}<button type="button" class="text-button" data-sumar="${escape(id)}" aria-label="Agregar uno de ${escape(titulo)}">+</button></span></li>`;
+    const variante = variantId && item && Array.isArray(item.variants) ? item.variants.find(v => v.id === variantId) : null;
+    const titulo = item ? (variante ? `${item.title} · ${variante.name}` : item.title) : clave;
+    return `<li><span>${escape(titulo)}</span><span class="pedido-cant"><button type="button" class="text-button" data-quitar="${escape(clave)}" aria-label="Quitar uno de ${escape(titulo)}">−</button>${q}<button type="button" class="text-button" data-sumar="${escape(clave)}" aria-label="Agregar uno de ${escape(titulo)}">+</button></span></li>`;
   }).join('');
   el.querySelector('#pedido-lineas').innerHTML = lineas;
   const base = n ? `Tu pedido · ${n} ${n === 1 ? 'producto' : 'productos'}` : 'Tu pedido';
@@ -134,9 +136,11 @@ function reiniciar() {
 export function actualizarCatalogo(menu) {
   catalogo.clear();
   for (const categoria of menu) for (const item of categoria.items) catalogo.set(item.id, item);
-  for (const id of [...carrito.keys()]) {
+  for (const clave of [...carrito.keys()]) {
+    const { id, variantId } = parsearLinea(clave);
     const item = catalogo.get(id);
-    if (!item || item.active === false) carrito.delete(id);
+    const varianteOk = !variantId || (Array.isArray(item?.variants) && item.variants.some(v => v.id === variantId));
+    if (!item || item.active === false || !varianteOk) carrito.delete(clave);
   }
   render();
 }
@@ -164,7 +168,7 @@ export async function iniciarPedido(refrescar) {
   document.addEventListener('click', evento => {
     const boton = evento.target.closest('.add-item');
     if (!boton || boton.disabled) return;
-    agregar(carrito, boton.dataset.id);
+    agregar(carrito, boton.dataset.id, boton.dataset.variant || null);
     mensaje('');
     render();
   });

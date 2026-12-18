@@ -1,7 +1,14 @@
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const money = value => '$' + new Intl.NumberFormat('es-CL').format(value);
 export const renderNav = menu => menu.map((section, i) => `<a href="#${escape(section.id)}" class="category-link${i === 0 ? ' is-active' : ''}"><span>${escape(section.title)}</span><span class="category-count">${section.items.length}</span></a>`).join('\n');
-const addButton = (item, orderable) => orderable && item.id ? `<button type="button" class="button small add-item" data-id="${escape(item.id)}"${item.active === false ? ' disabled' : ''}>${item.active === false ? 'Agotado' : 'Agregar'}</button>` : '';
+const addButton = (item, orderable) => {
+  if (!(orderable && item.id)) return '';
+  const variantes = Array.isArray(item.variants) ? item.variants.filter(v => v && v.id) : [];
+  if (variantes.length) {
+    return `<div class="variant-actions">${variantes.map(v => `<button type="button" class="button small add-item" data-id="${escape(item.id)}" data-variant="${escape(v.id)}"${item.active === false ? ' disabled' : ''}>${item.active === false ? 'Agotado' : `Agregar ${escape(v.name)}`}</button>`).join('')}</div>`;
+  }
+  return `<button type="button" class="button small add-item" data-id="${escape(item.id)}"${item.active === false ? ' disabled' : ''}>${item.active === false ? 'Agotado' : 'Agregar'}</button>`;
+};
 export const renderSections = (menu, { orderable = false } = {}) => menu.map((section, index) => `<section class="menu-section" id="${escape(section.id)}" aria-labelledby="heading-${escape(section.id)}">
   <div class="section-heading"><div><p class="section-number">${String(index + 1).padStart(2, '0')} / FADWA</p><h2 id="heading-${escape(section.id)}">${escape(section.title)}</h2>${section.subtitle ? `<p class="section-subtitle">${escape(section.subtitle)}</p>` : ''}</div><span class="section-diamond" aria-hidden="true">◇</span></div>
   ${section.note ? `<p class="section-note">${escape(section.note)}</p>` : ''}

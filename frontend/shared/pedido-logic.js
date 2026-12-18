@@ -17,17 +17,30 @@ export function nuevaClave(random = () => globalThis.crypto?.randomUUID?.()) {
   return `web-${base}`.slice(0, 128);
 }
 
-export function agregar(carrito, id) {
-  const actual = carrito.get(id) || 0;
+export function claveLinea(id, variantId = null) {
+  return variantId ? `${id}::${variantId}` : String(id);
+}
+
+export function parsearLinea(clave) {
+  const s = String(clave || '');
+  const idx = s.indexOf('::');
+  if (idx === -1) return { id: s, variantId: null };
+  return { id: s.slice(0, idx), variantId: s.slice(idx + 2) || null };
+}
+
+export function agregar(carrito, id, variantId = null) {
+  const clave = claveLinea(id, variantId);
+  const actual = carrito.get(clave) || 0;
   if (actual >= MAX_CANTIDAD) return carrito;
-  if (!carrito.has(id) && carrito.size >= MAX_LINEAS) return carrito;
-  carrito.set(id, actual + 1);
+  if (!carrito.has(clave) && carrito.size >= MAX_LINEAS) return carrito;
+  carrito.set(clave, actual + 1);
   return carrito;
 }
 
-export function quitar(carrito, id) {
-  const actual = carrito.get(id) || 0;
-  if (actual <= 1) carrito.delete(id); else carrito.set(id, actual - 1);
+export function quitar(carrito, id, variantId = null) {
+  const clave = claveLinea(id, variantId);
+  const actual = carrito.get(clave) || 0;
+  if (actual <= 1) carrito.delete(clave); else carrito.set(clave, actual - 1);
   return carrito;
 }
 
@@ -47,7 +60,10 @@ export function qrDeQuery(search) {
 export const pinValido = pin => /^\d{4}$/.test(String(pin || ''));
 
 export function armarCuerpo(carrito, nombre, mesa) {
-  const items = [...carrito.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, quantity]) => ({ id, quantity }));
+  const items = [...carrito.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([clave, quantity]) => {
+    const { id, variantId } = parsearLinea(clave);
+    return variantId ? { id, quantity, variantId } : { id, quantity };
+  });
   const cuerpo = { items };
   const limpio = String(nombre || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
   if (limpio) cuerpo.name = limpio;
