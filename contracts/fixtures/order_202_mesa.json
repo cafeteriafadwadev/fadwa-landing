@@ -2,7 +2,6 @@
   "body": {
     "catalogRevision": 1,
     "currency": "CLP",
-    "mesaId": "M1",
     "orderToken": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     "status": "recibido",
     "total": 2200
