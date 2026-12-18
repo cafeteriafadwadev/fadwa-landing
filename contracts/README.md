@@ -22,5 +22,5 @@ Luego correr `python -m unittest discover -s tests` aqui y commitear el cambio p
 y que los errores reales de platform se traducen sin filtrar detalle interno. Falla si un esquema declara costo, stock, receta
 o datos de personas.
 
-Estado: 0.3.1-orders-mesa, servidor real en platform (PR #176). Pedidos apagados por defecto (`ORDERS_ENABLED`) y la pantalla solo
+Estado: 0.5.0 (carta comercial, variantes, QR opaco y límite de tasa directo en platform), servidor real en platform. Pedidos apagados por defecto (`ORDERS_ENABLED`) y la pantalla solo
 aparece con `ORDERS_ENABLED=1` **y** `MENU_SOURCE=platform`.

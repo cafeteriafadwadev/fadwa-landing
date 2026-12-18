@@ -13,9 +13,9 @@ import urllib.request
 DEFAULT_UPSTREAM = "https://www.cafeteriafadwa.com/api/menu"
 DEFAULT_PLATFORM_URL = "http://127.0.0.1:8000"
 MAX_BYTES = 2_000_000
-CATEGORY_KEYS = {"id", "title", "subtitle", "note", "extra", "items"}
-ITEM_KEYS = {"id", "title", "description", "price", "note", "variants", "active", "categoryId", "currency", "revision"}
-VARIANT_KEYS = {"name", "price"}
+CATEGORY_KEYS = {"id", "title", "subtitle", "note", "extra", "position", "items"}
+ITEM_KEYS = {"id", "title", "description", "price", "note", "variants", "active", "categoryId", "station", "currency", "revision"}
+VARIANT_KEYS = {"id", "name", "price"}
 
 
 class MenuUpstreamError(Exception):

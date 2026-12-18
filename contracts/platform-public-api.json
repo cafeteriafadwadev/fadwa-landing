@@ -8,6 +8,12 @@
             "description": "Revisión publicada vigente (0 = nada publicado)",
             "type": "integer"
           },
+          "contractVersion": {
+            "enum": [
+              "0.5.0"
+            ],
+            "type": "string"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/AvailabilityItem"
@@ -21,7 +27,8 @@
         "required": [
           "items",
           "sucursalId",
-          "catalogRevision"
+          "catalogRevision",
+          "contractVersion"
         ],
         "type": "object"
       },
@@ -59,6 +66,12 @@
             },
             "type": "array"
           },
+          "contractVersion": {
+            "enum": [
+              "0.5.0"
+            ],
+            "type": "string"
+          },
           "sucursalId": {
             "type": "string"
           }
@@ -66,7 +79,8 @@
         "required": [
           "categories",
           "sucursalId",
-          "catalogRevision"
+          "catalogRevision",
+          "contractVersion"
         ],
         "type": "object"
       },
@@ -77,10 +91,8 @@
             "type": "boolean"
           },
           "categoryId": {
-            "cocina": null,
-            "description": "Estacion (barra",
-            "type": "string",
-            "vitrina)": null
+            "description": "Categoria comercial (fallback estacion si no hay carta comercial)",
+            "type": "string"
           },
           "currency": {
             "enum": [
@@ -88,19 +100,37 @@
             ],
             "type": "string"
           },
+          "description": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
+          "note": {
+            "type": "string"
+          },
           "price": {
-            "description": "Precio entero CLP",
+            "description": "Precio entero CLP base",
             "type": "integer"
           },
           "revision": {
             "description": "Version publicada",
             "type": "integer"
           },
+          "station": {
+            "cocina": null,
+            "description": "Estacion de preparacion (barra",
+            "type": "string",
+            "vitrina)": null
+          },
           "title": {
             "type": "string"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogVariant"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -110,7 +140,32 @@
           "currency",
           "revision",
           "categoryId",
-          "active"
+          "active",
+          "description",
+          "note",
+          "variants",
+          "station"
+        ],
+        "type": "object"
+      },
+      "CatalogVariant": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "description": "Precio entero CLP de la variante",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "price"
         ],
         "type": "object"
       },
@@ -121,7 +176,19 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "extra": {
+                  "type": "string"
+                },
                 "id": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer"
+                },
+                "subtitle": {
                   "type": "string"
                 },
                 "title": {
@@ -135,16 +202,26 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "contractVersion": {
+            "enum": [
+              "0.5.0"
+            ],
+            "type": "string"
           }
         },
         "required": [
-          "categories"
+          "categories",
+          "contractVersion"
         ],
         "type": "object"
       },
       "Category": {
         "additionalProperties": false,
         "properties": {
+          "extra": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -153,6 +230,15 @@
               "$ref": "#/components/schemas/CatalogItem"
             },
             "type": "array"
+          },
+          "note": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "subtitle": {
+            "type": "string"
           },
           "title": {
             "type": "string"
@@ -214,6 +300,10 @@
                   "maximum": 20,
                   "minimum": 1,
                   "type": "integer"
+                },
+                "variantId": {
+                  "description": "Variante publicada; el precio sale de catalogo_revision_variantes",
+                  "type": "string"
                 }
               },
               "required": [
@@ -309,15 +399,24 @@
     }
   },
   "info": {
-    "description": "Lectura publica de catalogo y disponibilidad. Platform es la duena. Solo sale la ultima revision publicada (RF-010). Auth de servicio Bearer. Solo datos comerciales publicos: sin datos operativos internos ni PII. Ver fase-0/API_CONTRACTS.md y ADR-0019.\n",
+    "description": "Lectura publica de catalogo y disponibilidad. Platform es la duena. Solo sale la ultima revision publicada (RF-010). Auth de servicio Bearer. Solo datos comerciales publicos: sin datos operativos internos ni PII. 0.5.0: categorias comerciales (title/subtitle/note/extra/position), description/note/variants por item, station (estacion de preparacion) y variantId opcional en pedidos. Compatible con clientes 0.4.1 si ignoran campos nuevos; categoryId pasa de estacion a categoria comercial cuando hay carta comercial. Ver fase-0/API_CONTRACTS.md y ADR-0019.\n",
     "title": "Fadwa public contract",
-    "version": "0.4.1-qr-opaco"
+    "version": "0.5.0"
   },
   "openapi": "3.0.3",
   "paths": {
     "/api/v1/public/availability": {
       "get": {
         "operationId": "getPublicAvailability",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -331,6 +430,9 @@
           },
           "401": {
             "description": "Servicio no autenticado"
+          },
+          "429": {
+            "description": "Limite de tasa por IP excedido (limite_tasa)"
           }
         },
         "summary": "Senal comercial sin cantidades"
@@ -339,6 +441,16 @@
     "/api/v1/public/catalog": {
       "get": {
         "operationId": "getPublicCatalog",
+        "parameters": [
+          {
+            "description": "Sucursal (RF-052). Default PUBLIC_SUCURSAL_ID.",
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -348,10 +460,10 @@
                 }
               }
             },
-            "description": "Proyeccion publica agrupada por estacion",
+            "description": "Proyeccion publica agrupada por categoria comercial",
             "headers": {
               "ETag": {
-                "description": "Hash de pares producto/version",
+                "description": "Hash de pares producto/version/variantes",
                 "schema": {
                   "type": "string"
                 }
@@ -363,6 +475,9 @@
           },
           "401": {
             "description": "Servicio no autenticado"
+          },
+          "429": {
+            "description": "Limite de tasa por IP excedido (limite_tasa)"
           }
         },
         "summary": "Carta versionada de la sucursal publica"
@@ -371,6 +486,15 @@
     "/api/v1/public/categories": {
       "get": {
         "operationId": "getPublicCategories",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -384,9 +508,12 @@
           },
           "401": {
             "description": "Servicio no autenticado"
+          },
+          "429": {
+            "description": "Limite de tasa por IP excedido (limite_tasa)"
           }
         },
-        "summary": "Categorias publicadas (estaciones)"
+        "summary": "Categorias comerciales publicadas"
       }
     },
     "/api/v1/public/events": {
@@ -408,6 +535,13 @@
             "required": true,
             "schema": {
               "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "branch",
+            "schema": {
               "type": "string"
             }
           }
@@ -443,10 +577,10 @@
             "description": "Clave reutilizada con otro cuerpo (clave_reutilizada), mesa con cuenta abierta (mesa_ocupada) o canal QR de la mesa cerrado por caja (qr_cerrado)"
           },
           "422": {
-            "description": "Producto no publicado o no disponible, cantidad invalida, campo no admitido (incluido mesaId en claro), QR inventado, vencido, rotado o de otra sucursal (qr_invalido) o PIN incorrecto (pin_incorrecto)"
+            "description": "Producto/variante no publicado o no disponible, cantidad invalida, campo no admitido (incluido mesaId en claro), QR inventado, vencido, rotado o de otra sucursal (qr_invalido) o PIN incorrecto (pin_incorrecto)"
           },
           "429": {
-            "description": "Mesa bloqueada 10 minutos tras 5 PIN incorrectos (mesa_bloqueada)"
+            "description": "Mesa bloqueada 10 minutos tras 5 PIN incorrectos (mesa_bloqueada) o limite de tasa por IP excedido (limite_tasa)"
           },
           "503": {
             "description": "Platform no disponible; el borde NO guarda el pedido ni lo inventa"
@@ -483,6 +617,9 @@
           },
           "404": {
             "description": "Token desconocido"
+          },
+          "429": {
+            "description": "Limite de tasa por IP excedido (limite_tasa)"
           }
         },
         "summary": "Seguimiento por token opaco"
@@ -510,8 +647,8 @@
     }
   ],
   "x-pinned": {
-    "platformCommit": "03b4f70",
+    "platformCommit": "c5a3bb9",
     "source": "fadwa-platform contracts/public-api.yaml",
-    "version": "0.4.1-qr-opaco"
+    "version": "0.5.0"
   }
 }

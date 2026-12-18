@@ -2,18 +2,31 @@
   "body": {
     "categories": [
       {
+        "extra": "",
         "id": "barra",
+        "note": "",
+        "position": 2147483647,
+        "subtitle": "",
         "title": "Barra"
       },
       {
+        "extra": "",
         "id": "cocina",
+        "note": "",
+        "position": 2147483647,
+        "subtitle": "",
         "title": "Cocina"
       },
       {
+        "extra": "",
         "id": "vitrina",
+        "note": "",
+        "position": 2147483647,
+        "subtitle": "",
         "title": "Vitrina"
       }
-    ]
+    ],
+    "contractVersion": "0.5.0"
   },
   "origen": "respuesta HTTP real de platform; solo se sanearon orderToken y createdAt",
   "status": 200

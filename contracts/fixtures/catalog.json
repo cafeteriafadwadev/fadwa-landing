@@ -3,60 +3,89 @@
     "catalogRevision": 1,
     "categories": [
       {
+        "extra": "",
         "id": "barra",
         "items": [
           {
             "active": true,
             "categoryId": "barra",
             "currency": "CLP",
+            "description": "",
             "id": "turco",
+            "note": "",
             "price": 2500,
             "revision": 1,
-            "title": "Café turco"
+            "station": "barra",
+            "title": "Café turco",
+            "variants": []
           },
           {
             "active": true,
             "categoryId": "barra",
             "currency": "CLP",
+            "description": "",
             "id": "espresso",
+            "note": "",
             "price": 2200,
             "revision": 1,
-            "title": "Espresso"
+            "station": "barra",
+            "title": "Espresso",
+            "variants": []
           }
         ],
+        "note": "",
+        "position": 2147483647,
+        "subtitle": "",
         "title": "Barra"
       },
       {
+        "extra": "",
         "id": "cocina",
         "items": [
           {
             "active": true,
             "categoryId": "cocina",
             "currency": "CLP",
+            "description": "",
             "id": "falafel",
+            "note": "",
             "price": 4500,
             "revision": 1,
-            "title": "Falafel"
+            "station": "cocina",
+            "title": "Falafel",
+            "variants": []
           }
         ],
+        "note": "",
+        "position": 2147483647,
+        "subtitle": "",
         "title": "Cocina"
       },
       {
+        "extra": "",
         "id": "vitrina",
         "items": [
           {
             "active": false,
             "categoryId": "vitrina",
             "currency": "CLP",
+            "description": "",
             "id": "agotado",
+            "note": "",
             "price": 3000,
             "revision": 1,
-            "title": "Postre agotado"
+            "station": "vitrina",
+            "title": "Postre agotado",
+            "variants": []
           }
         ],
+        "note": "",
+        "position": 2147483647,
+        "subtitle": "",
         "title": "Vitrina"
       }
     ],
+    "contractVersion": "0.5.0",
     "sucursalId": "CENTRO"
   },
   "etag_presente": true,

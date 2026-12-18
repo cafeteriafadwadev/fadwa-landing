@@ -19,7 +19,7 @@ KEY_RE = re.compile(r"^[A-Za-z0-9._:-]{8,128}$")
 MENSAJES = {404: "no encontrado", 409: "conflicto con el estado del pedido o de la mesa", 422: "pedido no valido",
             429: "demasiados intentos"}
 CODIGOS = {409: ("clave_reutilizada", "mesa_ocupada", "qr_cerrado"), 422: ("pedido_invalido", "qr_invalido", "pin_incorrecto"),
-           429: ("mesa_bloqueada",)}
+           429: ("mesa_bloqueada", "limite_tasa")}
 UNAVAILABLE = (503, {"error": "los pedidos no estan disponibles ahora; no se guardo nada"})
 
 
