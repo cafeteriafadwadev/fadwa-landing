@@ -510,7 +510,7 @@
     }
   ],
   "x-pinned": {
-    "platformCommit": "09b542d",
+    "platformCommit": "03b4f70",
     "source": "fadwa-platform contracts/public-api.yaml",
     "version": "0.4.1-qr-opaco"
   }
