@@ -5,7 +5,7 @@ import {
 } from './shared/pedido-logic.js';
 
 // Pedido publico (RF-050). Solo se activa si /api/config dice ordersEnabled. Sin persistencia local.
-// Mesa: el QR trae un token firmado (?m=...) y el cliente escribe el PIN de la mesa (ADR-0020). Sin QR = mostrador o para llevar.
+// Mesa: el QR trae un token opaco (?m=...) y el cliente escribe el PIN de la mesa (ADR-0020). Sin QR = mostrador o para llevar.
 const carrito = new Map();
 const catalogo = new Map();
 const claveEstado = { firma: null, clave: null };

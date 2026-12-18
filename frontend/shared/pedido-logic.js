@@ -37,8 +37,8 @@ export function cantidadTotal(carrito) {
   return n;
 }
 
-// La mesa NUNCA viaja como id suelto (ADR-0020): el QR trae `?m=<token firmado>`. El navegador no lo valida;
-// platform comprueba firma, vencimiento, rotacion y el PIN que el cliente lee en la mesa.
+// La mesa NUNCA viaja como id suelto (ADR-0020): el QR trae `?m=<token opaco>`. El navegador no lo valida;
+// platform comprueba la huella del token, vencimiento, rotacion y el PIN que el cliente lee en la mesa.
 export function qrDeQuery(search) {
   const raw = new URLSearchParams(search || '').get('m');
   return raw && /^[A-Za-z0-9_.-]{20,300}$/.test(raw) ? raw : null;

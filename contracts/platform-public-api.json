@@ -177,10 +177,6 @@
             ],
             "type": "string"
           },
-          "mesaId": {
-            "description": "Mesa verificada por el QR firmado, si el pedido la trajo",
-            "type": "string"
-          },
           "orderToken": {
             "type": "string"
           },
@@ -315,7 +311,7 @@
   "info": {
     "description": "Lectura publica de catalogo y disponibilidad. Platform es la duena. Solo sale la ultima revision publicada (RF-010). Auth de servicio Bearer. Solo datos comerciales publicos: sin datos operativos internos ni PII. Ver fase-0/API_CONTRACTS.md y ADR-0019.\n",
     "title": "Fadwa public contract",
-    "version": "0.4.0-qr-mesa"
+    "version": "0.4.1-qr-opaco"
   },
   "openapi": "3.0.3",
   "paths": {
@@ -447,7 +443,7 @@
             "description": "Clave reutilizada con otro cuerpo (clave_reutilizada), mesa con cuenta abierta (mesa_ocupada) o canal QR de la mesa cerrado por caja (qr_cerrado)"
           },
           "422": {
-            "description": "Producto no publicado o no disponible, cantidad invalida, campo no admitido (incluido mesaId en claro), QR falsificado, vencido, rotado o de otra sucursal (qr_invalido) o PIN incorrecto (pin_incorrecto)"
+            "description": "Producto no publicado o no disponible, cantidad invalida, campo no admitido (incluido mesaId en claro), QR inventado, vencido, rotado o de otra sucursal (qr_invalido) o PIN incorrecto (pin_incorrecto)"
           },
           "429": {
             "description": "Mesa bloqueada 10 minutos tras 5 PIN incorrectos (mesa_bloqueada)"
@@ -514,8 +510,8 @@
     }
   ],
   "x-pinned": {
-    "platformCommit": "e497480",
+    "platformCommit": "09b542d",
     "source": "fadwa-platform contracts/public-api.yaml",
-    "version": "0.4.0-qr-mesa"
+    "version": "0.4.1-qr-opaco"
   }
 }
