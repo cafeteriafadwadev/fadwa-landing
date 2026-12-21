@@ -1,39 +1,54 @@
 # fadwa-landing
 
-Borde publico de Cafeteria Fadwa. No sustituye el sitio en produccion ni escribe precios.
+Borde público de Cafetería Fadwa: portada, carta, Interludio y pedido por QR. **No guarda datos, no escribe precios y no toca la base**; todo lo que muestra lo lee de otro servicio.
 
-Repositorio: https://github.com/cafeteriafadwadev/fadwa-landing.
+Repositorio: <https://github.com/cafeteriafadwadev/fadwa-landing>. Ramas: solo `main`, `dev` y `qa` (se trabaja directo en `main`; `dev` y `qa` se avanzan a `main`).
 
-La carta vigente en produccion sigue en https://www.cafeteriafadwa.com/ . Este arbol puede desplegarse en staging Railway y sirve `GET /api/menu` en dual-read. DNS/www no se tocan.
+## Estado (2026-12-21)
 
-Diagnostico: `../docs/fase-0/`. Contrato canonico (dueña platform): `../fadwa-platform/contracts/public-api.yaml` (**version `0.3.1-orders-mesa`**). Copia fijada: `contracts/platform-public-api.json`. ADR: `../fadwa-platform/docs/adr/ADR-0019-api-publica-landing.md`.
+- **Publicada en GitHub** y **desplegada en staging (Railway)** con la carta de la plataforma (137 productos) y pedidos habilitados.
+- La carta de producción sigue en <https://www.cafeteriafadwa.com/>; este repositorio **no** la reemplaza ni toca DNS. El corte es una decisión de Gerencia (B-14 en `fadwa-platform/docs/control/BLOCKERS.md`).
+- Contrato con la plataforma: **OpenAPI `0.5.0`** (`fadwa-platform/contracts/public-api.yaml`); copia fijada y fixtures reales en `contracts/`.
+- **69 pruebas** (`python -m unittest discover -s tests`). En Chrome y en Firefox reales: 0 violaciones de CSP y la carta conserva sus productos.
 
-PR pareja: platform **#176**, este repo **#33**.
+## Qué hay
 
-## Que hay
+| Carpeta | Contenido |
+|---|---|
+| `frontend/` | Portada, carta (`carta.html`), Interludio, carrito de pedido (en memoria, sin almacenamiento del navegador), `favicon.ico`, hojas de estilo y JavaScript propios |
+| `backend/server.py` | Servidor HTTP mínimo: archivos estáticos permitidos, `/api/menu`, `/api/config`, `/api/pedidos`, `/health` |
+| `backend/menu.py` | Proyección pública de la carta (solo campos permitidos) desde `legacy` o `platform` |
+| `backend/seguridad.py` | **Cabeceras de seguridad y lista de archivos servibles** |
+| `backend/orders.py`, `ratelimit.py` | Reenvío de pedidos a la plataforma y límite por IP |
+| `contracts/` | Contrato fijado y fixtures capturados de una plataforma real |
 
-- `frontend/`: portada, carta, Interludio; carrito de pedido publico (apagado por defecto).
-- `backend/`:
-  - Carta: `MENU_SOURCE=legacy|platform` (default **legacy**).
-    - `legacy`: proxy a `MENU_UPSTREAM` / www.
-    - `platform`: `GET {PLATFORM_PUBLIC_URL}/api/v1/public/catalog` con Bearer; 502 si platform falla (no inventa carta).
-  - Pedidos: `ORDERS_ENABLED=1` **y** `MENU_SOURCE=platform` → `ordersEnabled` en `GET /api/config`. Reenvia a `/api/v1/public/orders`; 503 sin guardar nada local. QR: `carta.html?mesa=<id>`.
-- No abre `/api/admin` ni `/api/auth`. No consulta Postgres.
-- `contracts/`: OpenAPI fijado + fixtures reales (regenerar desde platform; ver `contracts/README.md`).
-
-## Dual-read y pedidos (solo local / decision explicita)
+## Carta: de dónde sale
 
 ```text
-MENU_SOURCE=platform
-PLATFORM_PUBLIC_URL=http://127.0.0.1:8000
-PUBLIC_API_TOKEN=...          # mismo valor que platform
-# ORDERS_ENABLED=1            # opcional; apagado por defecto
+MENU_SOURCE=legacy     → proxy a MENU_UPSTREAM (www)               [por defecto]
+MENU_SOURCE=platform   → GET {PLATFORM_PUBLIC_URL}/api/v1/public/catalog con Bearer
 ```
 
-Staging debe permanecer con `MENU_SOURCE=legacy` y sin `ORDERS_ENABLED` hasta decision documentada (`../docs/fase-0/STAGING_ACTIVATION_CHECKLIST.md`).
+- Si la fuente falla **o la carta viene sin un solo producto**, `/api/menu` responde `502`: nunca inventa ni publica una carta vacía. El cliente, ante un error, conserva la carta que ya muestra (antes una carta vacía borraba los productos de la página).
+- El menú secundario Interludio puede estar vacío a propósito (`?menu=interludio`).
+- Pedidos: `ORDERS_ENABLED=1` **y** `MENU_SOURCE=platform` → `ordersEnabled` en `/api/config`. Se reenvían a `/api/v1/public/orders`; si la plataforma cae responde `503` y no guarda nada. QR de mesa: `carta.html?m=<token>`.
+
+Variables: `MENU_SOURCE`, `MENU_UPSTREAM`, `PLATFORM_PUBLIC_URL`, `PUBLIC_API_TOKEN` (el mismo que la plataforma), `ORDERS_ENABLED`, `ORDERS_RATE_MAX`, `PORT`.
+
+## Seguridad del borde
+
+`backend/seguridad.py` define las cabeceras y se aplican en `end_headers`: **toda** respuesta las lleva (páginas, JSON, 404, errores, HEAD y POST).
+
+- CSP estricta sin `unsafe-inline` ni `unsafe-eval` (`default-src 'self'`; solo Google Fonts como origen externo), `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP y, sobre HTTPS, HSTS y `upgrade-insecure-requests`.
+- Solo se sirven extensiones permitidas; nunca archivos ocultos ni fuera de `frontend/`. Las rutas bloqueadas (`/admin.html`, `/api/admin`, `/api/auth`, `/api/session`) se comparan decodificadas y sin distinguir mayúsculas.
+- Las páginas no usan script, estilo ni controladores en línea; una prueba lo verifica para que la CSP nunca bloquee nada.
+- `/favicon.ico` existe y todas las páginas declaran el icono con ruta absoluta.
+- No abre administración, no consulta Postgres y la cabecera `Server` no revela versiones.
 
 ## Prueba
 
 ```text
 python -m unittest discover -s tests
 ```
+
+Recorrido completo en Firefox contra staging (desde `fadwa-platform`): `python scripts/e2e_firefox_staging.py`. Despliegue y variables: `fadwa-platform/docs/runbooks/staging-railway.md`.
