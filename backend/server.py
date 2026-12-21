@@ -8,10 +8,11 @@ import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import orders
 import ratelimit
+import seguridad
 from menu import DEFAULT_UPSTREAM, MenuUpstreamError, fetch_public_menu, menu_source
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,21 +30,48 @@ def menu_url(query: str) -> str:
     return base
 
 
+def normalizar(path: str) -> str:
+    """Ruta decodificada, sin barras repetidas y en minusculas para comparar con la lista de bloqueo (no distingue %61dmin ni //admin)."""
+    texto = unquote(path)
+    while "//" in texto:
+        texto = texto.replace("//", "/")
+    return texto.lower()
+
+
 def blocked(path: str) -> bool:
-    return any(path == item or path.startswith(item + "/") for item in BLOCKED)
+    ruta = normalizar(path)
+    return any(ruta == item or ruta.startswith(item + "/") for item in BLOCKED)
 
 
 def static_file(path: str) -> Path | None:
-    relative = "index.html" if path in ("", "/") else path.lstrip("/")
-    candidate = (FRONTEND / relative).resolve()
-    if FRONTEND.resolve() not in candidate.parents and candidate != FRONTEND.resolve():
+    """Archivo estatico servible o None. Solo extensiones permitidas, nunca archivos ocultos ni fuera de /frontend."""
+    ruta = normalizar(path)
+    relative = "index.html" if ruta in ("", "/") else ruta.lstrip("/")
+    if "\x00" in relative or "\\" in relative or any(parte.startswith(".") for parte in relative.split("/")):
         return None
-    if candidate.is_file():
-        return candidate
-    return None
+    candidate = (FRONTEND / relative).resolve()
+    if FRONTEND.resolve() not in candidate.parents:
+        return None
+    if candidate.suffix.lower() not in seguridad.PERMITIDOS or not candidate.is_file():
+        return None
+    return candidate
 
 
 class Handler(BaseHTTPRequestHandler):
+    server_version = "Fadwa"
+    sys_version = ""
+
+    def version_string(self) -> str:
+        return "Fadwa"  # no revela el software ni la version de Python
+
+    def _https(self) -> bool:
+        return (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower() == "https" or bool(os.environ.get("RAILWAY_ENVIRONMENT"))
+
+    def end_headers(self) -> None:
+        """Punto unico por el que sale TODA respuesta: aqui se agregan las cabeceras de seguridad (ver seguridad.py)."""
+        for nombre, valor in seguridad.cabeceras(self._https()):
+            self.send_header(nombre, valor)
+        super().end_headers()
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
@@ -63,8 +91,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/menu":
             try:
-                self._json(200, fetch_public_menu(menu_url(parsed.query)))
-            except (MenuUpstreamError, ValueError, OSError):
+                self._json(200, fetch_public_menu(menu_url(parsed.query), permitir_vacio=parse_qs(parsed.query).get("menu", [""])[0] == "interludio"))
+            except (MenuUpstreamError, ValueError, OSError):  # incluye la carta vacia: nunca se publica un menu sin productos
                 self._json(502, {"error": "la carta vigente no respondio"})
             return
         if path.startswith("/api/pedidos/") and orders.enabled():
@@ -82,9 +110,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", content_type(found))
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", "public, max-age=86400" if found.suffix.lower() in seguridad.CACHE_ESTATICO else "no-store")
         self.end_headers()
-        self.wfile.write(data)
+        if self.command != "HEAD":
+            self.wfile.write(data)
 
     def do_HEAD(self) -> None:
         self.do_GET()
@@ -124,18 +153,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(raw)
+        if self.command != "HEAD":
+            self.wfile.write(raw)
 
 
 def content_type(path: Path) -> str:
-    return {
-        ".html": "text/html; charset=utf-8",
-        ".css": "text/css; charset=utf-8",
-        ".js": "text/javascript; charset=utf-8",
-        ".png": "image/png",
-        ".json": "application/json; charset=utf-8",
-        ".svg": "image/svg+xml",
-    }.get(path.suffix.lower(), "application/octet-stream")
+    return seguridad.PERMITIDOS.get(path.suffix.lower(), "application/octet-stream")
 
 
 def main() -> None:

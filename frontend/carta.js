@@ -32,6 +32,7 @@ async function refresh() {
     const next = JSON.stringify(categories);
     if (next + String(puedePedir) !== previous) {
       const menu = categories.filter(category => category.items.length);
+      if (!menu.length) throw new Error('carta vacia');  // nunca se reemplaza lo que ya se ve por una carta sin productos
       document.querySelector('.categories').innerHTML = renderNav(menu);
       document.querySelector('#menu-sections').innerHTML = menu.length ? renderSections(menu, { orderable: puedePedir }) : '<p>Pronto tendremos nuevos sabores para ti.</p>';
       const nSabores = menu.reduce((n, c) => n + c.items.length, 0);

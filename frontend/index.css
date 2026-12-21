@@ -1,0 +1,216 @@
+/* ============================================================
+     ENLACES — edita solo estas tres líneas en el HTML más abajo:
+     1) href del botón "Nuestra carta"
+     2) href del botón "Instagram"
+     3) href del botón "Déjanos tu reseña" (link de Google)
+     ============================================================ */
+
+  :root{
+    --teal:       #4FACAD;
+    --teal-deep:  #3E9698;
+    --brown:      #362114;
+    --brown-soft: #4A2F1D;
+    --gold:       #C9A45C;
+    --gold-light: #EBD9AC;
+    --cream:      #F7F0E2;
+  }
+
+  *{ margin:0; padding:0; box-sizing:border-box; }
+
+  html{ -webkit-text-size-adjust:100%; }
+
+  body{
+    min-height:100vh;
+    min-height:100dvh;
+    background:
+      radial-gradient(ellipse 120% 70% at 50% -10%, var(--teal) 0%, var(--teal-deep) 100%);
+    font-family:'Jost', sans-serif;
+    color:var(--cream);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:48px 22px 36px;
+    position:relative;
+    overflow-x:hidden;
+  }
+
+  /* Trama geométrica sutil, eco de celosía árabe */
+  body::before{
+    content:"";
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    opacity:.05;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%23F7F0E2' stroke-width='1'%3E%3Cpath d='M36 4 L44 28 L68 36 L44 44 L36 68 L28 44 L4 36 L28 28 Z'/%3E%3Ccircle cx='36' cy='36' r='6'/%3E%3C/g%3E%3C/svg%3E");
+    background-size:72px 72px;
+  }
+
+  .page{
+    width:100%;
+    max-width:420px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    position:relative;
+    z-index:1;
+  }
+
+  /* ---------- Marca ---------- */
+
+  .logo{
+    width:min(240px, 64vw);
+    height:auto;
+    margin-bottom:6px;
+    filter:drop-shadow(0 6px 18px rgba(20,40,40,.25));
+    animation:rise .8s ease both;
+  }
+
+  .tagline{
+    margin-top:16px;
+    font-size:.95rem;
+    font-weight:400;
+    color:rgba(247,240,226,.85);
+    text-align:center;
+    max-width:30ch;
+    line-height:1.5;
+    animation:rise .8s .15s ease both;
+  }
+
+  /* ---------- Enlaces ---------- */
+
+  nav{
+    width:100%;
+    margin-top:36px;
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+  }
+
+  .link{
+    position:relative;
+    display:flex;
+    align-items:center;
+    gap:16px;
+    padding:18px 22px;
+    text-decoration:none;
+    color:var(--cream);
+    background:rgba(54,33,20,.28);
+    border:1px solid rgba(201,164,92,.55);
+    backdrop-filter:blur(2px);
+    transition:background .25s ease, transform .25s ease, border-color .25s ease;
+    animation:rise .7s ease both;
+  }
+  .link:nth-child(1){ animation-delay:.40s; }
+  .link:nth-child(2){ animation-delay:.50s; }
+  .link:nth-child(3){ animation-delay:.60s; }
+
+  /* Esquinas ornamentales doradas — firma tomada del marco del logo */
+  .corner{
+    position:absolute;
+    width:14px;
+    height:14px;
+    pointer-events:none;
+  }
+  .corner::before, .corner::after{
+    content:"";
+    position:absolute;
+    background:var(--gold-light);
+  }
+  .corner::before{ width:100%; height:2px; }
+  .corner::after{ width:2px; height:100%; }
+  .c-tl{ top:-4px; left:-4px; }
+  .c-tr{ top:-4px; right:-4px; transform:scaleX(-1); }
+  .c-bl{ bottom:-4px; left:-4px; transform:scaleY(-1); }
+  .c-br{ bottom:-4px; right:-4px; transform:scale(-1); }
+
+  .link:hover,
+  .link:focus-visible{
+    background:rgba(54,33,20,.55);
+    border-color:var(--gold-light);
+    transform:translateY(-2px);
+  }
+  .link:focus-visible{
+    outline:2px solid var(--gold-light);
+    outline-offset:3px;
+  }
+  .link:active{ transform:translateY(0); }
+
+  .icon{
+    flex:0 0 auto;
+    width:42px;
+    height:42px;
+    display:grid;
+    place-items:center;
+    border:1px solid rgba(201,164,92,.6);
+    border-radius:50%;
+    background:rgba(247,240,226,.06);
+  }
+  .icon svg{ width:20px; height:20px; }
+
+  .link-text{ display:flex; flex-direction:column; gap:2px; }
+  .link-title{
+    font-weight:600;
+    font-size:1.02rem;
+    letter-spacing:.04em;
+  }
+  .link-desc{
+    font-size:.8rem;
+    font-weight:400;
+    color:rgba(247,240,226,.7);
+    letter-spacing:.02em;
+  }
+
+  .link .arrow{
+    margin-left:auto;
+    color:var(--gold-light);
+    font-family:'Cormorant Garamond', serif;
+    font-size:1.3rem;
+    line-height:1;
+    transition:transform .25s ease;
+  }
+  .link:hover .arrow{ transform:translateX(4px); }
+
+  /* ---------- Pie ---------- */
+
+  footer{
+    margin-top:44px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:12px;
+    animation:rise .8s .75s ease both;
+  }
+  .bean-divider{
+    display:flex;
+    align-items:center;
+    gap:12px;
+  }
+  .bean-divider::before, .bean-divider::after{
+    content:"";
+    width:46px;
+    height:1px;
+    background:linear-gradient(90deg, transparent, rgba(201,164,92,.7));
+  }
+  .bean-divider::after{ background:linear-gradient(90deg, rgba(201,164,92,.7), transparent); }
+  .bean-divider svg{ width:16px; height:16px; }
+
+  footer p{
+    font-size:.74rem;
+    letter-spacing:.18em;
+    text-indent:.18em;
+    text-transform:uppercase;
+    color:rgba(247,240,226,.6);
+  }
+
+  @keyframes rise{
+    from{ opacity:0; transform:translateY(14px); }
+    to  { opacity:1; transform:translateY(0); }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *, *::before, *::after{
+      animation:none !important;
+      transition:none !important;
+    }
+    .link, .tagline, .logo, footer{ opacity:1; }
+  }

@@ -101,12 +101,22 @@ def fetch_platform_menu() -> dict:
     return project_public(payload, source="platform-public-catalog")
 
 
-def fetch_public_menu(url: str | None = None) -> dict:
+def _no_vacio(menu: dict) -> dict:
+    """Una carta sin un solo producto no se publica: se trata como fuente caida para que el cliente conserve la ultima carta buena.
+    (Antes un catalogo vacio, p. ej. una plataforma sin carta publicada, borraba los productos de la pagina.)"""
+    if not any(category.get("items") for category in menu.get("categories", [])):
+        raise MenuUpstreamError("la carta vigente no trae productos")
+    return menu
+
+
+def fetch_public_menu(url: str | None = None, *, permitir_vacio: bool = False) -> dict:
+    """`permitir_vacio` solo para menus secundarios (Interludio) que pueden estar legitimamente sin productos."""
+    comprobar = (lambda m: m) if permitir_vacio else _no_vacio
     if menu_source() == "platform":
-        return fetch_platform_menu()
+        return comprobar(fetch_platform_menu())
     if not url:
         url = os.environ.get("MENU_UPSTREAM", DEFAULT_UPSTREAM)
-    return fetch_legacy_menu(url)
+    return comprobar(fetch_legacy_menu(url))
 
 
 # Compatibilidad con imports previos
