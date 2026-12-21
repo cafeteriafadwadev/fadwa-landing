@@ -6,10 +6,11 @@ Repositorio: <https://github.com/cafeteriafadwadev/fadwa-landing>. Ramas: solo `
 
 ## Estado (2026-12-21)
 
+- **Versión `0.7.0`** (pre-release; archivo `VERSION`, visible en `GET /health`). Cambios: [`CHANGELOG.md`](CHANGELOG.md).
 - **Publicada en GitHub** y **desplegada en staging (Railway)** con la carta de la plataforma (137 productos) y pedidos habilitados.
 - La carta de producción sigue en <https://www.cafeteriafadwa.com/>; este repositorio **no** la reemplaza ni toca DNS. El corte es una decisión de Gerencia (B-14 en `fadwa-platform/docs/control/BLOCKERS.md`).
 - Contrato con la plataforma: **OpenAPI `0.5.0`** (`fadwa-platform/contracts/public-api.yaml`); copia fijada y fixtures reales en `contracts/`.
-- **69 pruebas** (`python -m unittest discover -s tests`). En Chrome y en Firefox reales: 0 violaciones de CSP y la carta conserva sus productos.
+- **72 pruebas** (`python -m unittest discover -s tests`). En Chrome y en Firefox reales: 0 violaciones de CSP y la carta conserva sus productos.
 
 ## Qué hay
 
