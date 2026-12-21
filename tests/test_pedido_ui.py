@@ -109,12 +109,29 @@ class LogicTest(unittest.TestCase):
             L.interpretar(409, {}), L.interpretar(422, {}), L.interpretar(503, {error: 'x'}), L.interpretar(0, null)]));""")
         self.assertEqual(r[0]["tipo"], "ok")
         self.assertEqual(r[0]["total"], 4400)
+        self.assertIsNone(r[0]["pickupCode"])                                   # sin código en la respuesta (plataforma antigua): no se inventa
         self.assertTrue(r[1]["renovarClave"])
         self.assertTrue(r[2]["refrescarCarta"])
         for caido in (r[3], r[4]):
             self.assertEqual(caido["tipo"], "no_disponible")
             self.assertIn("no se guardó nada", caido["mensaje"])
             self.assertNotIn("renovarClave", caido)  # el reintento reutiliza la clave: no duplica
+
+    def test_codigo_de_retiro_se_toma_de_la_respuesta(self):
+        r = self.run_js("""
+          console.log(JSON.stringify([L.interpretar(202, {orderToken: 'T'.repeat(32), total: 1, pickupCode: 'K7QM2'}).pickupCode,
+                                      L.interpretar(202, {orderToken: 'T'.repeat(32), total: 1, pickupCode: 12345}).pickupCode]));""")
+        self.assertEqual(r, ["K7QM2", None])
+
+    def test_la_confirmacion_muestra_codigo_corto_y_qr_no_el_token(self):
+        js = (FRONT / "pedido.js").read_text(encoding="utf-8")
+        self.assertIn("pedido-codigo", js)
+        self.assertIn("/qr", js)
+        self.assertNotIn("<code>${escape(token)}</code>", js)                   # el token largo ya no se le pide guardar a la persona
+        self.assertIn("Tu código de retiro", js)
+        css = (FRONT / "carta.css").read_text(encoding="utf-8")
+        self.assertIn(".retiro-codigo", css)
+        self.assertNotRegex(js, r"style\s*=")                                    # nada en línea: la CSP no puede bloquearlo
 
     def test_token_en_hash(self):
         r = self.run_js("""

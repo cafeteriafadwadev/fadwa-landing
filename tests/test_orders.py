@@ -56,11 +56,24 @@ class FakePlatform(BaseHTTPRequestHandler):
         elif FakePlatform.mode == "conflict":
             self._send(409, {"detail": {"codigo": "clave_reutilizada", "detalle": "SQL interno"}})
         else:
-            self._send(202, {"orderToken": "T" * 32, "status": "recibido", "total": 4400,
+            self._send(202, {"orderToken": "T" * 32, "pickupCode": "K7QM2", "status": "recibido", "total": 4400,
                              "currency": "CLP", "catalogRevision": 1})
 
+    SVG = b'<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>'
+
     def do_GET(self):
-        self._send(200, {"status": "en_preparacion", "items": [], "catalogRevision": 1,
+        FakePlatform.seen.append((self.path, self.headers.get("Authorization"), None, b""))
+        if self.path.endswith("/pickup-qr"):
+            if FakePlatform.mode == "down":
+                return self._send(503, {"detail": "interno secreto"})
+            if FakePlatform.mode == "sin_pedido":
+                return self._send(404, {"detail": "no_encontrado"})
+            self.send_response(200)
+            self.send_header("Content-Type", "image/svg+xml")
+            self.send_header("Content-Length", str(len(self.SVG)))
+            self.end_headers()
+            return self.wfile.write(self.SVG)
+        self._send(200, {"status": "en_preparacion", "pickupCode": "K7QM2", "items": [], "catalogRevision": 1,
                          "createdAt": "2026-12-16T00:00:00+00:00"})
 
 
@@ -99,6 +112,41 @@ class OrdersTest(unittest.TestCase):
         self.assertEqual(auth, "Bearer tok-servicio-de-prueba")
         self.assertEqual(key, "clave-estable-1")
         self.assertEqual(json.loads(raw)["items"][0]["quantity"], 2)
+
+    def get(self, ruta):
+        try:
+            with urllib.request.urlopen(self.url + ruta, timeout=5) as r:
+                return r.status, dict(r.headers), r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, dict(e.headers), e.read()
+
+    def test_el_codigo_de_retiro_llega_al_cliente_en_el_pedido_y_en_el_seguimiento(self):
+        status, body = self.post()
+        self.assertEqual((status, body["pickupCode"]), (202, "K7QM2"))
+        status, _, raw = self.get("/api/pedidos/" + "T" * 32)
+        self.assertEqual((status, json.loads(raw)["pickupCode"]), (200, "K7QM2"))
+
+    def test_qr_de_retiro_se_pide_a_platform_con_la_credencial_y_sale_como_svg_con_cabeceras(self):
+        status, cabeceras, datos = self.get("/api/pedidos/" + "T" * 32 + "/qr")
+        self.assertEqual(status, 200)
+        self.assertEqual(cabeceras["Content-Type"], "image/svg+xml")
+        self.assertEqual(cabeceras["Cache-Control"], "no-store")
+        self.assertIn("Content-Security-Policy", cabeceras)          # el SVG también sale con las cabeceras de seguridad
+        self.assertTrue(datos.startswith(b"<?xml"))
+        self.assertEqual(FakePlatform.seen[-1][:2], ("/api/v1/public/orders/" + "T" * 32 + "/pickup-qr", "Bearer tok-servicio-de-prueba"))
+
+    def test_qr_de_retiro_token_invalido_no_llega_a_platform(self):
+        for malo in ("corto", "../x" * 12, "%2e%2e%2fadmin" + "A" * 20):
+            self.assertEqual(self.get(f"/api/pedidos/{malo}/qr")[0], 404, malo)
+        self.assertEqual([x for x in FakePlatform.seen if x[0].endswith("/pickup-qr")], [])
+
+    def test_qr_de_retiro_platform_caida_503_y_pedido_desconocido_404_sin_detalle_interno(self):
+        FakePlatform.mode = "down"
+        status, _, raw = self.get("/api/pedidos/" + "T" * 32 + "/qr")
+        self.assertEqual(status, 503)
+        self.assertNotIn(b"secreto", raw)
+        FakePlatform.mode = "sin_pedido"
+        self.assertEqual(self.get("/api/pedidos/" + "T" * 32 + "/qr")[0], 404)
 
     def test_sin_clave_no_llega_a_platform(self):
         status, _ = self.post(key=None)

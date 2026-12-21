@@ -3,6 +3,7 @@
     "catalogRevision": 1,
     "currency": "CLP",
     "orderToken": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+    "pickupCode": "KMP3J",
     "status": "recibido",
     "total": 2200
   },

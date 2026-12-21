@@ -95,6 +95,13 @@ class Handler(BaseHTTPRequestHandler):
             except (MenuUpstreamError, ValueError, OSError):  # incluye la carta vacia: nunca se publica un menu sin productos
                 self._json(502, {"error": "la carta vigente no respondio"})
             return
+        if path.startswith("/api/pedidos/") and path.endswith("/qr") and orders.enabled():
+            status, body = orders.get_pickup_qr(path[len("/api/pedidos/"):-len("/qr")])
+            if status == 200:
+                self._bytes(200, "image/svg+xml", body)
+            else:
+                self._json(status, body)
+            return
         if path.startswith("/api/pedidos/") and orders.enabled():
             status, body = orders.get_order(path.rsplit("/", 1)[-1])
             self._json(status, body)
@@ -145,6 +152,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt: str, *args) -> None:
         return
+
+    def _bytes(self, status: int, content_type: str, datos: bytes) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(datos)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(datos)
 
     def _json(self, status: int, body: dict) -> None:
         raw = json.dumps(body).encode("utf-8")

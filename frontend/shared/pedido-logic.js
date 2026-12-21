@@ -88,7 +88,7 @@ export function claveParaCuerpo(estado, cuerpo, generar = nuevaClave) {
 export function interpretar(status, body) {
   const codigo = body && typeof body.codigo === 'string' ? body.codigo : null;
   if (status === 202 && body && typeof body.orderToken === 'string') {
-    return { tipo: 'ok', token: body.orderToken, total: body.total, mensaje: 'Pedido recibido. Pagas en el local al retirarlo.' };
+    return { tipo: 'ok', token: body.orderToken, total: body.total, pickupCode: typeof body.pickupCode === 'string' ? body.pickupCode : null, mensaje: 'Pedido recibido. Pagas en el local al retirarlo.' };
   }
   if (status === 409) {
     if (codigo === 'mesa_ocupada') return { tipo: 'mesa', mensaje: 'Esta mesa ya tiene una cuenta abierta. Pide en caja o a quien te atiende.' };

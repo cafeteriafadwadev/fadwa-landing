@@ -9,7 +9,7 @@ Repositorio: <https://github.com/cafeteriafadwadev/fadwa-landing>. Ramas: solo `
 - **Versión `0.7.0`** (pre-release; archivo `VERSION`, visible en `GET /health`). Cambios: [`CHANGELOG.md`](CHANGELOG.md).
 - **Publicada en GitHub** y **desplegada en staging (Railway)** con la carta de la plataforma (137 productos) y pedidos habilitados.
 - La carta de producción sigue en <https://www.cafeteriafadwa.com/>; este repositorio **no** la reemplaza ni toca DNS. El corte es una decisión de Gerencia (B-14 en `fadwa-platform/docs/control/BLOCKERS.md`).
-- Contrato con la plataforma: **OpenAPI `0.5.0`** (`fadwa-platform/contracts/public-api.yaml`); copia fijada y fixtures reales en `contracts/`.
+- Contrato con la plataforma: **OpenAPI `0.6.0`** (`fadwa-platform/contracts/public-api.yaml`); copia fijada y fixtures reales en `contracts/`.
 - **72 pruebas** (`python -m unittest discover -s tests`). En Chrome y en Firefox reales: 0 violaciones de CSP y la carta conserva sus productos.
 
 ## Qué hay
@@ -32,6 +32,7 @@ MENU_SOURCE=platform   → GET {PLATFORM_PUBLIC_URL}/api/v1/public/catalog con B
 
 - Si la fuente falla **o la carta viene sin un solo producto**, `/api/menu` responde `502`: nunca inventa ni publica una carta vacía. El cliente, ante un error, conserva la carta que ya muestra (antes una carta vacía borraba los productos de la página).
 - El menú secundario Interludio puede estar vacío a propósito (`?menu=interludio`).
+- **Código de retiro y QR:** el pedido trae un código corto (`pickupCode`) y la landing sirve su QR en `GET /api/pedidos/<token>/qr` (se pide a la plataforma con la credencial de servicio; el borde no genera ni guarda nada). La confirmación muestra el código en grande y el QR; el token largo ya no se le pide guardar a la persona.
 - Pedidos: `ORDERS_ENABLED=1` **y** `MENU_SOURCE=platform` → `ordersEnabled` en `/api/config`. Se reenvían a `/api/v1/public/orders`; si la plataforma cae responde `503` y no guarda nada. QR de mesa: `carta.html?m=<token>`.
 
 Variables: `MENU_SOURCE`, `MENU_UPSTREAM`, `PLATFORM_PUBLIC_URL`, `PUBLIC_API_TOKEN` (el mismo que la plataforma), `ORDERS_ENABLED`, `ORDERS_RATE_MAX`, `PORT`.

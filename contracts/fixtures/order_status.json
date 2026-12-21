@@ -14,6 +14,7 @@
         "title": "Falafel"
       }
     ],
+    "pickupCode": "92UZT",
     "status": "en_preparacion"
   },
   "origen": "respuesta HTTP real de platform; solo se sanearon orderToken y createdAt",

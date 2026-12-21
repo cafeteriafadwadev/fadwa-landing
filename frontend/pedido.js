@@ -87,34 +87,48 @@ async function enviar() {
   render();
 }
 
-function mostrarConfirmacion({ token, total }) {
+function mostrarConfirmacion({ token, total, pickupCode }) {
   const el = panel();
   el.dataset.token = token;
   el.querySelector('#pedido-form').hidden = true;
   const caja = el.querySelector('#pedido-confirmacion');
   caja.hidden = false;
-  caja.innerHTML = `<p><strong>¡Recibimos tu pedido!</strong></p>${Number.isFinite(total) ? `<p>Total: ${money(total)}. Pagas en el local al retirarlo.</p>` : '<p>Pagas en el local al retirarlo.</p>'}<p>Estado: <span id="pedido-estado">Recibido</span></p><p class="field-help">Guarda este código por si recargas la página: <code>${escape(token)}</code></p><button type="button" class="button secondary small" id="pedido-nuevo">Hacer otro pedido</button>`;
+  caja.innerHTML = `<p><strong>¡Recibimos tu pedido!</strong></p>${Number.isFinite(total) ? `<p>Total: ${money(total)}. Pagas en el local al retirarlo.</p>` : '<p>Pagas en el local al retirarlo.</p>'}<div class="retiro" id="pedido-retiro" hidden><p class="retiro-etiqueta">Tu código de retiro</p><p class="retiro-codigo" id="pedido-codigo"></p><img class="retiro-qr" id="pedido-qr" alt="Código QR de tu pedido para mostrar en el mostrador" width="176" height="176"><p class="field-help">Muéstralo o díctalo en el mostrador para retirar tu pedido.</p></div><p>Estado: <span id="pedido-estado">Recibido</span></p><p class="field-help">Para seguir tu pedido si recargas la página, guarda esta página: el enlace ya lo contiene.</p><button type="button" class="button secondary small" id="pedido-nuevo">Hacer otro pedido</button>`;
   history.replaceState(null, '', `#pedido=${token}`);
   mensaje('');
+  mostrarRetiro(token, pickupCode);
   seguir(token);
   render();
+}
+
+function mostrarRetiro(token, codigo) {
+  const bloque = document.querySelector('#pedido-retiro');
+  if (!bloque || !codigo || bloque.dataset.codigo === codigo) return;
+  bloque.dataset.codigo = codigo;
+  document.querySelector('#pedido-codigo').textContent = codigo.split('').join(' ');   // separado para leerlo y dictarlo
+  document.querySelector('#pedido-codigo').setAttribute('aria-label', `Código de retiro ${codigo.split('').join(', ')}`);
+  document.querySelector('#pedido-qr').src = `/api/pedidos/${encodeURIComponent(token)}/qr`;
+  bloque.hidden = false;
 }
 
 async function consultar(token) {
   try {
     const respuesta = await fetch(`/api/pedidos/${encodeURIComponent(token)}`, { cache: 'no-store' });
-    if (respuesta.status === 404) return 'desconocido';
+    if (respuesta.status === 404) return { estado: 'desconocido' };
     if (!respuesta.ok) return null;
-    return (await respuesta.json()).status;
+    const datos = await respuesta.json();
+    return { estado: datos.status, pickupCode: datos.pickupCode || null };
   } catch { return null; }
 }
 
 function seguir(token) {
   clearInterval(seguimiento);
   const tick = async () => {
-    const estado = await consultar(token);
+    const consulta = await consultar(token);
+    const estado = consulta && consulta.estado;
     const dest = document.querySelector('#pedido-estado');
     if (!dest) return;
+    if (consulta && consulta.pickupCode) mostrarRetiro(token, consulta.pickupCode);
     if (estado === 'desconocido') { dest.textContent = 'No encontramos ese pedido'; clearInterval(seguimiento); return; }
     if (estado) dest.textContent = etiquetaEstado(estado);
     if (estado === 'entregado' || estado === 'cancelado') clearInterval(seguimiento);

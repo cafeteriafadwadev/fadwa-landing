@@ -266,6 +266,11 @@
           "orderToken": {
             "type": "string"
           },
+          "pickupCode": {
+            "description": "Codigo corto de retiro: se muestra, se dicta o se escanea en el mostrador. No da acceso al seguimiento.",
+            "pattern": "^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{5}$",
+            "type": "string"
+          },
           "status": {
             "enum": [
               "recibido"
@@ -279,6 +284,7 @@
         },
         "required": [
           "orderToken",
+          "pickupCode",
           "status",
           "total",
           "currency",
@@ -372,6 +378,11 @@
             },
             "type": "array"
           },
+          "pickupCode": {
+            "description": "Nulo en pedidos anteriores a 0.6.0",
+            "nullable": true,
+            "type": "string"
+          },
           "status": {
             "enum": [
               "en_preparacion",
@@ -384,6 +395,7 @@
         },
         "required": [
           "status",
+          "pickupCode",
           "items",
           "catalogRevision",
           "createdAt"
@@ -399,9 +411,9 @@
     }
   },
   "info": {
-    "description": "Lectura publica de catalogo y disponibilidad. Platform es la duena. Solo sale la ultima revision publicada (RF-010). Auth de servicio Bearer. Solo datos comerciales publicos: sin datos operativos internos ni PII. 0.5.0: categorias comerciales (title/subtitle/note/extra/position), description/note/variants por item, station (estacion de preparacion) y variantId opcional en pedidos. Compatible con clientes 0.4.1 si ignoran campos nuevos; categoryId pasa de estacion a categoria comercial cuando hay carta comercial. Ver fase-0/API_CONTRACTS.md y ADR-0019.\n",
+    "description": "Lectura publica de catalogo y disponibilidad. Platform es la duena. Solo sale la ultima revision publicada (RF-010). Auth de servicio Bearer. Solo datos comerciales publicos: sin datos operativos internos ni PII. 0.6.0: codigo de retiro corto (pickupCode, 5 caracteres sin letras ambiguas) en la respuesta del pedido y en el seguimiento, y QR del codigo (GET /orders/{token}/pickup-qr) para retirar o hacer check-in en el mostrador. Cambio aditivo: el token sigue siendo el enlace privado. 0.5.0: categorias comerciales (title/subtitle/note/extra/position), description/note/variants por item, station (estacion de preparacion) y variantId opcional en pedidos. Compatible con clientes 0.4.1 si ignoran campos nuevos; categoryId pasa de estacion a categoria comercial cuando hay carta comercial. Ver fase-0/API_CONTRACTS.md y ADR-0019.\n",
     "title": "Fadwa public contract",
-    "version": "0.5.0"
+    "version": "0.6.0"
   },
   "openapi": "3.0.3",
   "paths": {
@@ -625,6 +637,42 @@
         "summary": "Seguimiento por token opaco"
       }
     },
+    "/api/v1/public/orders/{token}/pickup-qr": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Imagen SVG con el codigo de retiro; la escanea el mostrador"
+          },
+          "401": {
+            "description": "Servicio no autenticado"
+          },
+          "404": {
+            "description": "Token desconocido o pedido sin codigo de retiro"
+          },
+          "429": {
+            "description": "Limite de tasa por IP excedido (limite_tasa)"
+          }
+        },
+        "summary": "QR (SVG) del codigo de retiro del pedido"
+      }
+    },
     "/api/v1/public/promotions": {
       "get": {
         "responses": {
@@ -647,8 +695,8 @@
     }
   ],
   "x-pinned": {
-    "platformCommit": "c5a3bb9",
+    "platformCommit": "fa4ae4e",
     "source": "fadwa-platform contracts/public-api.yaml",
-    "version": "0.5.0"
+    "version": "0.6.0"
   }
 }

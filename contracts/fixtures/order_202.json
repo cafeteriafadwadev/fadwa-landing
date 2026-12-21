@@ -3,6 +3,7 @@
     "catalogRevision": 1,
     "currency": "CLP",
     "orderToken": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+    "pickupCode": "92UZT",
     "status": "recibido",
     "total": 8900
   },

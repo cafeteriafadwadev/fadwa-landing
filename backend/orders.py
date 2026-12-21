@@ -78,6 +78,27 @@ def create_order(raw_body: bytes, idempotency_key: str | None) -> tuple[int, dic
                  {"Content-Type": "application/json", "Idempotency-Key": idempotency_key}, raw_body)
 
 
+def get_pickup_qr(token: str) -> tuple[int, bytes | dict]:
+    """SVG del QR del codigo de retiro. Se pide a platform con la credencial de servicio; el borde no genera ni guarda nada."""
+    if not TOKEN_RE.match(token):
+        return 404, {"error": "no encontrado"}
+    clave = (os.environ.get("PUBLIC_API_TOKEN") or "").strip()
+    if not clave:
+        return UNAVAILABLE
+    request = urllib.request.Request(_base() + f"/api/v1/public/orders/{token}/pickup-qr", method="GET",
+                                     headers={"Accept": "image/svg+xml", "User-Agent": "FadwaLanding/1.0", "Authorization": f"Bearer {clave}"})
+    try:
+        with urllib.request.urlopen(request, timeout=8) as response:
+            datos = response.read(200_000)
+            if "svg" not in (response.headers.get("Content-Type") or "") or not datos.lstrip().startswith((b"<?xml", b"<svg")):
+                return UNAVAILABLE
+            return 200, datos
+    except urllib.error.HTTPError as error:
+        return (404, {"error": "no encontrado"}) if error.code == 404 else UNAVAILABLE
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return UNAVAILABLE
+
+
 def get_order(token: str) -> tuple[int, dict]:
     if not TOKEN_RE.match(token):
         return 404, {"error": "no encontrado"}

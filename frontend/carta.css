@@ -45,3 +45,8 @@ textarea,select{font:inherit;color:inherit}textarea:focus-visible,select:focus-v
 .pedido-panel code{font-size:12px;word-break:break-all}
 @media(max-width:760px){.pedido-panel{bottom:calc(128px + env(safe-area-inset-bottom,0px));right:12px;width:calc(100% - 24px);max-height:55dvh}}
 @media print{.pedido-panel,.add-item{display:none!important}}
+.retiro{margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:5px;text-align:center;background:#fff}
+.retiro-etiqueta{margin:0;font-size:13px;color:var(--muted)}
+.retiro-codigo{margin:4px 0 10px;font:700 38px/1.1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.12em;color:var(--teal)}
+.retiro-qr{display:block;margin:0 auto 8px;width:176px;height:176px;background:#fff;padding:6px;border:1px solid var(--line);border-radius:4px}
+

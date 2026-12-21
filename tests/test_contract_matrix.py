@@ -80,7 +80,7 @@ STATUS = fixture("order_status")["body"]
 
 class ContractMatrixTest(unittest.TestCase):
     def test_version_fijada(self):
-        self.assertEqual(SPEC["info"]["version"], "0.5.0")
+        self.assertEqual(SPEC["info"]["version"], "0.6.0")
         propiedades = SPEC["components"]["schemas"]["OrderRequest"]["properties"]
         self.assertNotIn("mesaId", propiedades)  # ADR-0020: la mesa no viaja como id en claro
         self.assertIn("mesaToken", propiedades)
