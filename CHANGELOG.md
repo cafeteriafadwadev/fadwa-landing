@@ -14,7 +14,7 @@ Primera versión etiquetada. Alineada con `fadwa-platform` `0.7.0`; el contrato 
 - **Cabeceras de seguridad** en toda respuesta (CSP estricta sin `unsafe-inline`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP y HSTS sobre HTTPS) en `backend/seguridad.py`.
 - **Favicon real** (`/favicon.ico`) y declaración del icono con ruta absoluta en todas las páginas.
 - **Lista de archivos servibles**: solo extensiones permitidas, nunca ocultos ni fuera de `frontend/`; rutas bloqueadas comparadas decodificadas y sin distinguir mayúsculas.
-- **Versión** (`VERSION`, `GET /health`) y 21 pruebas nuevas (72 en total).
+- **Versión** (`VERSION`, `GET /health`) y 27 pruebas nuevas (78 en total).
 - Contrato `0.5.0` con variantes (`variantId`) y carta de la plataforma (`MENU_SOURCE=platform`), publicados en `main`.
 
 - **Código de retiro y QR del pedido:** `GET /api/pedidos/<token>/qr`; la confirmación muestra el código de 5 caracteres en grande y su QR, y el seguimiento (`#pedido=…`) también. Antes se mostraba el token de 32 caracteres como «código», imposible de teclear o dictar en el mostrador.

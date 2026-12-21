@@ -10,7 +10,7 @@ Repositorio: <https://github.com/cafeteriafadwadev/fadwa-landing>. Ramas: solo `
 - **Publicada en GitHub** y **desplegada en staging (Railway)** con la carta de la plataforma (137 productos) y pedidos habilitados.
 - La carta de producción sigue en <https://www.cafeteriafadwa.com/>; este repositorio **no** la reemplaza ni toca DNS. El corte es una decisión de Gerencia (B-14 en `fadwa-platform/docs/control/BLOCKERS.md`).
 - Contrato con la plataforma: **OpenAPI `0.6.0`** (`fadwa-platform/contracts/public-api.yaml`); copia fijada y fixtures reales en `contracts/`.
-- **72 pruebas** (`python -m unittest discover -s tests`). En Chrome y en Firefox reales: 0 violaciones de CSP y la carta conserva sus productos.
+- **78 pruebas** (`python -m unittest discover -s tests`). En Chrome y en Firefox reales: 0 violaciones de CSP y la carta conserva sus productos.
 
 ## Qué hay
 
