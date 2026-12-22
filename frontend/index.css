@@ -194,6 +194,12 @@
   .bean-divider::after{ background:linear-gradient(90deg, rgba(201,164,92,.7), transparent); }
   .bean-divider svg{ width:16px; height:16px; }
 
+  footer .staff{
+    font-size:.78rem; letter-spacing:.08em; color:var(--gold-light); text-decoration:none;
+    padding:9px 18px; border:1px solid rgba(201,164,92,.45); border-radius:999px;
+    transition:background .2s, border-color .2s;
+  }
+  footer .staff:hover, footer .staff:focus-visible{ background:rgba(201,164,92,.16); border-color:var(--gold); outline:none; }
   footer p{
     font-size:.74rem;
     letter-spacing:.18em;
