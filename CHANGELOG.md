@@ -6,6 +6,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). L
 
 (sin cambios pendientes)
 
+## [0.7.1] - 2026-12-22
+
+### Agregado
+- Pie de la página de inicio: botón **«Equipo Fadwa · Ingresar a la plataforma →»** hacia el ingreso de la plataforma (borde dorado, mismos colores y tipografía; discreto para no confundirlo con la carta). Hoy apunta a la URL de staging; al tener dominio propio hay que cambiarlo en `frontend/index.html`.
+
 ## [0.7.0] - 2026-12-21
 
 Primera versión etiquetada. Alineada con `fadwa-platform` `0.7.0`; el contrato con la plataforma sube a **`0.6.0`** (aditivo: código de retiro y QR).
