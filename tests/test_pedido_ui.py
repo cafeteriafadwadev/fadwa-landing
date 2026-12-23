@@ -207,5 +207,106 @@ class LogicTest(unittest.TestCase):
         self.assertNotIn("localStorage", ui + (FRONT / "shared" / "pedido-logic.js").read_text(encoding="utf-8"))
 
 
+class CelularYBarreraPagoTest(unittest.TestCase):
+    """Celular chileno obligatorio (+56 9) y barrera de pago: sin pago confirmado no hay código ni QR de retiro."""
+
+    def run_js(self, code):
+        url = (FRONT / "shared" / "pedido-logic.js").as_uri()
+        script = f"import * as L from '{url}'; {code}"
+        out = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return json.loads(out.stdout)
+
+    @unittest.skipUnless(shutil.which("node"), "node no disponible")
+    def test_celular_se_normaliza_a_e164(self):
+        r = self.run_js("""
+          const casos = ['1234 5678', '912345678', '9 1234 5678', '+56 9 1234 5678', '+56912345678', '569 1234 5678', '56-9-1234-5678',
+                         '(9) 1234 5678', '812345678', '223456789', '1234567', '9123456789', '+54 9 1234 5678', '', 'abc', null];
+          console.log(JSON.stringify(casos.map(c => L.normalizarCelular(c))));""")
+        self.assertEqual(r[:8], ["+56912345678"] * 8)
+        self.assertEqual(r[8:], [None] * 8)
+
+    @unittest.skipUnless(shutil.which("node"), "node no disponible")
+    def test_formato_legible_del_celular(self):
+        r = self.run_js("console.log(JSON.stringify([L.formatearCelular('+56912345678'), L.formatearCelular('1234'), L.nombreValido('  '), L.nombreValido('Ana')]));")
+        self.assertEqual(r, ["+56 9 1234 5678", "", False, True])
+
+    @unittest.skipUnless(shutil.which("node"), "node no disponible")
+    def test_cuerpo_lleva_phone_normalizado(self):
+        tok = "A" * 22 + "." + "b" * 27
+        r = self.run_js(f"""
+          const c = new Map([['espresso', 1]]);
+          console.log(JSON.stringify([
+            L.armarCuerpo(c, 'Ana', null, '+56 9 1234 5678'),
+            L.armarCuerpo(c, 'Ana', {{ token: '{tok}', pin: '0420' }}, '1234 5678'),
+            L.armarCuerpo(c, 'Ana', null, '812345678'),
+          ]));""")
+        self.assertEqual(r[0], {"items": [{"id": "espresso", "quantity": 1}], "name": "Ana", "phone": "+56912345678"})
+        self.assertEqual(r[1]["phone"], "+56912345678")
+        self.assertEqual(r[1]["mesaPin"], "0420")
+        self.assertNotIn("phone", r[2])
+
+    @unittest.skipUnless(shutil.which("node"), "node no disponible")
+    def test_pendiente_de_pago_nunca_trae_codigo(self):
+        r = self.run_js("""
+          const T = 'T'.repeat(32);
+          console.log(JSON.stringify([
+            L.interpretar(202, {orderToken: T, total: 4400, status: 'pendiente_pago'}),
+            L.interpretar(202, {orderToken: T, total: 4400, status: 'pendiente_pago', pickupCode: 'K7QM2'}),
+            L.interpretar(202, {orderToken: T, total: 4400, status: 'recibido', pickupCode: 'K7QM2'}),
+          ]));""")
+        self.assertTrue(r[0]["pendientePago"]); self.assertIsNone(r[0]["pickupCode"])
+        self.assertTrue(r[1]["pendientePago"]); self.assertIsNone(r[1]["pickupCode"])   # aunque viniera un código, no se muestra
+        self.assertFalse(r[2]["pendientePago"]); self.assertEqual(r[2]["pickupCode"], "K7QM2")
+        self.assertNotIn("Pagas en el local", r[0]["mensaje"])
+
+    @unittest.skipUnless(shutil.which("node"), "node no disponible")
+    def test_codigo_visible_solo_con_pago_confirmado(self):
+        r = self.run_js("""
+          console.log(JSON.stringify({
+            visibles: [L.codigoRetiroVisible('recibido', 'K7QM2'), L.codigoRetiroVisible('pendiente_pago', 'K7QM2'),
+                       L.codigoRetiroVisible('en_preparacion', ''), L.codigoRetiroVisible('en_preparacion', null), L.codigoRetiroVisible(null, undefined)],
+            espera: [L.esperandoPago('pendiente_pago', null), L.esperandoPago(null, null), L.esperandoPago('recibido', null),
+                     L.esperandoPago('en_preparacion', 'K7QM2'), L.esperandoPago('cancelado', null)],
+            etiqueta: L.etiquetaEstado('pendiente_pago'),
+          }));""")
+        self.assertEqual(r["visibles"], ["K7QM2", None, None, None, None])
+        self.assertEqual(r["espera"], [True, True, True, False, False])
+        self.assertEqual(r["etiqueta"], "Esperando confirmación de pago")
+
+    def test_formulario_pide_nombre_y_celular_con_copy_nuevo(self):
+        html = (FRONT / "carta.html").read_text(encoding="utf-8")
+        self.assertIn('id="pedido-celular"', html)
+        self.assertIn("+56 9</span>", html)
+        self.assertRegex(html, r'<input id="pedido-celular"[^>]*\brequired\b')
+        self.assertRegex(html, r'<input id="pedido-nombre"[^>]*\brequired\b')
+        self.assertNotIn("No pedimos correo ni teléfono", html)
+        self.assertNotIn("(opcional)", html[html.index('id="pedido-panel"'):])
+        self.assertIn("Club Fadwa", html)
+        self.assertIn("cuando tu pedido esté listo", html)
+        ui = (FRONT / "pedido.js").read_text(encoding="utf-8")
+        self.assertIn("normalizarCelular(campoCelular.value)", ui)
+        self.assertIn("nombreValido(campoNombre.value)", ui)
+
+    def test_confirmacion_espera_el_pago_antes_de_mostrar_qr(self):
+        ui = (FRONT / "pedido.js").read_text(encoding="utf-8")
+        self.assertIn("Estamos esperando la confirmación de tu pago", ui)
+        self.assertNotIn("Pagas en el local", ui)
+        self.assertIn('id="pedido-qr" alt="Código QR de tu pedido para mostrar en el mostrador" width="176" height="176" hidden', ui)
+        self.assertIn("codigoRetiroVisible(status, pickupCode)", ui)
+        self.assertIn("esperandoPago(status, pickupCode)", ui)
+        # El QR solo recibe src cuando hay código visible.
+        self.assertLess(ui.index("const codigo = codigoRetiroVisible(status, pickupCode);"), ui.index("qr.src ="))
+        css = (FRONT / "carta.css").read_text(encoding="utf-8")
+        self.assertIn(".pedido-espera", css)
+        self.assertIn(".pedido-celular-prefijo", css)
+
+    def test_sin_codigos_de_requisito_en_la_ui(self):
+        for nombre in ("carta.html", "pedido.js"):
+            texto = (FRONT / nombre).read_text(encoding="utf-8")
+            visible = re.sub(r"<!--.*?-->|//[^\n]*", "", texto, flags=re.S)
+            self.assertNotRegex(visible, r"RF-\d+", nombre)
+
+
 if __name__ == "__main__":
     unittest.main()

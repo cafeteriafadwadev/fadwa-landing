@@ -4,7 +4,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). L
 
 ## [Sin publicar]
 
-(sin cambios pendientes)
+### Cambiado
+- Pedido web: **nombre** y **celular chileno** obligatorios (prefijo fijo «+56 9», acepta los formatos habituales y viaja normalizado a E.164 «+569XXXXXXXX»), como exige ahora la plataforma. Se reemplaza «No pedimos correo ni teléfono» por: «Te pedimos tu nombre y celular para avisarte cuando tu pedido esté listo y para reconocerte en Club Fadwa.»
+- Pedido web: con la barrera de pago de la plataforma, la confirmación muestra «Estamos esperando la confirmación de tu pago» mientras el pedido esté «pendiente_pago» o no traiga código de retiro; el código y el QR aparecen solo cuando el pago está confirmado. Se quita «Pagas en el local al retirarlo».
 
 ## [0.7.1] - 2026-12-22
 

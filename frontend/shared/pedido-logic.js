@@ -10,6 +10,7 @@ export const ESTADOS = {
   entregado: 'Entregado',
   cancelado: 'Cancelado',
   recibido: 'Recibido',
+  pendiente_pago: 'Esperando confirmación de pago',
 };
 
 export function nuevaClave(random = () => globalThis.crypto?.randomUUID?.()) {
@@ -59,7 +60,30 @@ export function qrDeQuery(search) {
 
 export const pinValido = pin => /^\d{4}$/.test(String(pin || ''));
 
-export function armarCuerpo(carrito, nombre, mesa) {
+// Celular chileno: mismas reglas que platform (telefono_cl). Acepta «912345678», «9 1234 5678», «56912345678»,
+// «+56 9 1234 5678» y, como el campo muestra el prefijo «+56 9», también los 8 dígitos restantes («1234 5678»).
+// Solo móviles (empiezan con 9). Devuelve E.164 «+569XXXXXXXX» o null si no es válido.
+export function normalizarCelular(valor) {
+  if (typeof valor !== 'string') return null;
+  const digitos = valor.replace(/\D/g, '');
+  let resto = null;
+  if (digitos.length === 8) resto = digitos;
+  else if (digitos.length === 9 && digitos[0] === '9') resto = digitos.slice(1);
+  else if (digitos.length === 11 && digitos.startsWith('569')) resto = digitos.slice(3);
+  return resto === null ? null : '+569' + resto;
+}
+
+export const celularValido = valor => normalizarCelular(valor) !== null;
+
+// «+56912345678» -> «+56 9 1234 5678» para mostrarlo de forma legible.
+export function formatearCelular(e164) {
+  const m = /^\+569(\d{4})(\d{4})$/.exec(String(e164 || ''));
+  return m ? '+56 9 ' + m[1] + ' ' + m[2] : '';
+}
+
+export const nombreValido = nombre => String(nombre || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().length > 0;
+
+export function armarCuerpo(carrito, nombre, mesa, celular) {
   const items = [...carrito.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([clave, quantity]) => {
     const { id, variantId } = parsearLinea(clave);
     return variantId ? { id, quantity, variantId } : { id, quantity };
@@ -67,6 +91,9 @@ export function armarCuerpo(carrito, nombre, mesa) {
   const cuerpo = { items };
   const limpio = String(nombre || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
   if (limpio) cuerpo.name = limpio;
+  // Viaja siempre normalizado a E.164; si no es válido no se agrega (la UI no deja enviar en ese caso).
+  const phone = normalizarCelular(celular);
+  if (phone) cuerpo.phone = phone;
   if (mesa && mesa.token) {
     cuerpo.mesaToken = mesa.token;
     cuerpo.mesaPin = String(mesa.pin || '');
@@ -88,7 +115,13 @@ export function claveParaCuerpo(estado, cuerpo, generar = nuevaClave) {
 export function interpretar(status, body) {
   const codigo = body && typeof body.codigo === 'string' ? body.codigo : null;
   if (status === 202 && body && typeof body.orderToken === 'string') {
-    return { tipo: 'ok', token: body.orderToken, total: body.total, pickupCode: typeof body.pickupCode === 'string' ? body.pickupCode : null, mensaje: 'Pedido recibido. Pagas en el local al retirarlo.' };
+    const status = typeof body.status === 'string' ? body.status : null;
+    const codigo = typeof body.pickupCode === 'string' && body.pickupCode ? body.pickupCode : null;
+    // Barrera de pago: con «pendiente_pago» nunca hay código de retiro, aunque la respuesta trajera uno por error.
+    const pendientePago = status === 'pendiente_pago';
+    return { tipo: 'ok', token: body.orderToken, total: body.total, status, pendientePago,
+      pickupCode: pendientePago ? null : codigo,
+      mensaje: pendientePago ? 'Pedido recibido. Falta confirmar el pago.' : 'Pedido recibido.' };
   }
   if (status === 409) {
     if (codigo === 'mesa_ocupada') return { tipo: 'mesa', mensaje: 'Esta mesa ya tiene una cuenta abierta. Pide en caja o a quien te atiende.' };
@@ -113,6 +146,19 @@ export function interpretar(status, body) {
 export function tokenDeHash(hash) {
   const m = /^#pedido=([A-Za-z0-9_-]{16,64})$/.exec(hash || '');
   return m ? m[1] : null;
+}
+
+// Código de retiro que se puede mostrar: solo si viene un código no vacío y el pago no está pendiente.
+export function codigoRetiroVisible(status, pickupCode) {
+  if (status === 'pendiente_pago') return null;
+  return typeof pickupCode === 'string' && pickupCode.trim() ? pickupCode.trim() : null;
+}
+
+// Hay que esperar la confirmación del pago mientras platform diga «pendiente_pago» o todavía no entregue el código.
+// Un pedido cancelado ya no espera nada.
+export function esperandoPago(status, pickupCode) {
+  if (status === 'cancelado') return false;
+  return status === 'pendiente_pago' || !codigoRetiroVisible(status, pickupCode);
 }
 
 export function etiquetaEstado(status) {

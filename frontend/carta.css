@@ -48,5 +48,14 @@ textarea,select{font:inherit;color:inherit}textarea:focus-visible,select:focus-v
 .retiro{margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:5px;text-align:center;background:#fff}
 .retiro-etiqueta{margin:0;font-size:13px;color:var(--muted)}
 .retiro-codigo{margin:4px 0 10px;font:700 38px/1.1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.12em;color:var(--teal)}
+.pedido-celular{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:3px;background:white}
+.pedido-celular-prefijo{display:flex;align-items:center;padding:0 11px;border-right:1px solid var(--line);background:var(--teal-light);color:var(--teal);font-weight:500;font-size:15px;white-space:nowrap;border-radius:2px 0 0 2px}
+.pedido-panel .pedido-celular input{border:0;border-radius:0 2px 2px 0;min-width:0;letter-spacing:.04em}
+.pedido-panel input[aria-invalid=true]{border-color:#963e32}
+.pedido-celular:has(input[aria-invalid=true]){border-color:#963e32}
+.pedido-espera{margin:14px 0;padding:14px;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:5px;background:var(--teal-light)}
+.pedido-espera p{margin:0}
+.pedido-espera p+p{margin-top:6px}
+.pedido-espera-titulo{font:600 19px/1.25 var(--serif);color:var(--teal)}
 .retiro-qr{display:block;margin:0 auto 8px;width:176px;height:176px;background:#fff;padding:6px;border:1px solid var(--line);border-radius:4px}
 

@@ -239,13 +239,18 @@ Ideal con aceite de oliva y pan pita, o sobre huevos, palta, carnes y verduras.<
     <p id="pedido-resumen" class="pedido-resumen">Tu pedido</p>
     <form id="pedido-form" novalidate>
       <ul id="pedido-lineas" class="pedido-lineas"></ul>
-      <label for="pedido-nombre">Tu nombre (opcional)</label>
-      <input id="pedido-nombre" name="nombre" maxlength="40" autocomplete="given-name">
+      <label for="pedido-nombre">Tu nombre</label>
+      <input id="pedido-nombre" name="nombre" maxlength="40" autocomplete="given-name" required aria-describedby="pedido-datos-ayuda">
+      <label for="pedido-celular">Tu celular</label>
+      <div class="pedido-celular">
+        <span class="pedido-celular-prefijo" aria-hidden="true">+56 9</span>
+        <input id="pedido-celular" name="celular" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="20" placeholder="1234 5678" required aria-describedby="pedido-datos-ayuda">
+      </div>
       <div id="pedido-pin-bloque" hidden>
         <label for="pedido-pin">PIN de tu mesa (4 dígitos, está en la mesa)</label>
         <input id="pedido-pin" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off">
       </div>
-      <p class="field-help">Pagas en el local al retirar. No pedimos correo ni teléfono.</p>
+      <p class="field-help" id="pedido-datos-ayuda">Te pedimos tu nombre y celular para avisarte cuando tu pedido esté listo y para reconocerte en Club Fadwa.</p>
       <button type="submit" id="pedido-enviar" class="button">Enviar pedido</button>
     </form>
     <div id="pedido-confirmacion" hidden></div>

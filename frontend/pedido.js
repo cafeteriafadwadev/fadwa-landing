@@ -1,7 +1,7 @@
 import { escape, money } from './shared/render.js';
 import {
   agregar, quitar, cantidadTotal, armarCuerpo, claveParaCuerpo, interpretar, tokenDeHash, etiquetaEstado,
-  qrDeQuery, pinValido, parsearLinea,
+  qrDeQuery, pinValido, parsearLinea, normalizarCelular, nombreValido, codigoRetiroVisible, esperandoPago,
 } from './shared/pedido-logic.js';
 
 // Pedido publico (RF-050). Solo se activa si /api/config dice ordersEnabled. Sin persistencia local.
@@ -44,13 +44,30 @@ function mensaje(texto, tipo = '') {
 
 async function enviar() {
   if (enviando || !carrito.size) return;
+  const campoNombre = panel().querySelector('#pedido-nombre');
+  const campoCelular = panel().querySelector('#pedido-celular');
+  campoNombre.removeAttribute('aria-invalid');
+  campoCelular.removeAttribute('aria-invalid');
+  if (!nombreValido(campoNombre.value)) {
+    mensaje('Escribe tu nombre para el pedido.', 'error');
+    campoNombre.setAttribute('aria-invalid', 'true');
+    campoNombre.focus();
+    return;
+  }
+  const celular = normalizarCelular(campoCelular.value);
+  if (!celular) {
+    mensaje('Escribe tu celular chileno: +56 9 y los 8 dígitos. Por ejemplo, +56 9 1234 5678.', 'error');
+    campoCelular.setAttribute('aria-invalid', 'true');
+    campoCelular.focus();
+    return;
+  }
   const pin = panel().querySelector('#pedido-pin').value.trim();
   if (qrMesa && !pinValido(pin)) {
     mensaje('Escribe el PIN de 4 dígitos que está en tu mesa.', 'error');
     panel().querySelector('#pedido-pin').focus();
     return;
   }
-  const cuerpo = armarCuerpo(carrito, panel().querySelector('#pedido-nombre').value, qrMesa ? { token: qrMesa, pin } : null);
+  const cuerpo = armarCuerpo(carrito, campoNombre.value, qrMesa ? { token: qrMesa, pin } : null, celular);
   const clave = claveParaCuerpo(claveEstado, cuerpo);
   enviando = true;
   render();
@@ -87,51 +104,74 @@ async function enviar() {
   render();
 }
 
-function mostrarConfirmacion({ token, total, pickupCode }) {
+function mostrarConfirmacion({ token, total, pickupCode, status }) {
   const el = panel();
   el.dataset.token = token;
   el.querySelector('#pedido-form').hidden = true;
   const caja = el.querySelector('#pedido-confirmacion');
   caja.hidden = false;
-  caja.innerHTML = `<p><strong>¡Recibimos tu pedido!</strong></p>${Number.isFinite(total) ? `<p>Total: ${money(total)}. Pagas en el local al retirarlo.</p>` : '<p>Pagas en el local al retirarlo.</p>'}<div class="retiro" id="pedido-retiro" hidden><p class="retiro-etiqueta">Tu código de retiro</p><p class="retiro-codigo" id="pedido-codigo"></p><img class="retiro-qr" id="pedido-qr" alt="Código QR de tu pedido para mostrar en el mostrador" width="176" height="176"><p class="field-help">Muéstralo o díctalo en el mostrador para retirar tu pedido.</p></div><p>Estado: <span id="pedido-estado">Recibido</span></p><p class="field-help">Para seguir tu pedido si recargas la página, guarda esta página: el enlace ya lo contiene.</p><button type="button" class="button secondary small" id="pedido-nuevo">Hacer otro pedido</button>`;
-  history.replaceState(null, '', `#pedido=${token}`);
+  // Al recargar (token en el enlace) no sabemos el total ni el estado: partimos en «esperando pago» y lo decide el seguimiento.
+  caja.innerHTML = '<p><strong>¡Recibimos tu pedido!</strong></p>' + (Number.isFinite(total) ? '<p>Total: ' + money(total) + '.</p>' : '')
+    + '<div class="pedido-espera" id="pedido-espera" role="status"><p class="pedido-espera-titulo">Estamos esperando la confirmación de tu pago</p><p class="field-help">Tu código y QR de retiro aparecerán aquí apenas se confirme el pago. Te avisamos a tu celular cuando esté listo.</p></div>'
+    + '<div class="retiro" id="pedido-retiro" hidden><p class="retiro-etiqueta">Tu código de retiro</p><p class="retiro-codigo" id="pedido-codigo"></p><img class="retiro-qr" id="pedido-qr" alt="Código QR de tu pedido para mostrar en el mostrador" width="176" height="176" hidden><p class="field-help">Muéstralo o díctalo en el mostrador para retirar tu pedido.</p></div>'
+    + '<p>Estado: <span id="pedido-estado">Consultando…</span></p><p class="field-help">Para seguir tu pedido si recargas la página, guarda esta página: el enlace ya lo contiene.</p><button type="button" class="button secondary small" id="pedido-nuevo">Hacer otro pedido</button>';
+  history.replaceState(null, '', '#pedido=' + token);
   mensaje('');
-  mostrarRetiro(token, pickupCode);
+  actualizarEstado(token, status || null, pickupCode || null);
   seguir(token);
   render();
 }
 
-function mostrarRetiro(token, codigo) {
+// Único lugar que decide qué se ve: código + QR solo con pago confirmado y código presente; si no, el aviso de espera.
+function actualizarEstado(token, status, pickupCode) {
+  const espera = document.querySelector('#pedido-espera');
   const bloque = document.querySelector('#pedido-retiro');
-  if (!bloque || !codigo || bloque.dataset.codigo === codigo) return;
-  bloque.dataset.codigo = codigo;
-  document.querySelector('#pedido-codigo').textContent = codigo.split('').join(' ');   // separado para leerlo y dictarlo
-  document.querySelector('#pedido-codigo').setAttribute('aria-label', `Código de retiro ${codigo.split('').join(', ')}`);
-  document.querySelector('#pedido-qr').src = `/api/pedidos/${encodeURIComponent(token)}/qr`;
-  bloque.hidden = false;
+  const dest = document.querySelector('#pedido-estado');
+  if (!espera || !bloque || !dest) return;
+  if (status === 'desconocido') {
+    espera.hidden = true;
+    bloque.hidden = true;
+    dest.textContent = 'No encontramos ese pedido';
+    return;
+  }
+  const codigo = codigoRetiroVisible(status, pickupCode);
+  const pendiente = esperandoPago(status, pickupCode);
+  espera.hidden = !pendiente;
+  if (codigo) {
+    if (bloque.dataset.codigo !== codigo) {
+      bloque.dataset.codigo = codigo;
+      document.querySelector('#pedido-codigo').textContent = codigo.split('').join(' ');   // separado para leerlo y dictarlo
+      document.querySelector('#pedido-codigo').setAttribute('aria-label', 'Código de retiro ' + codigo.split('').join(', '));
+      const qr = document.querySelector('#pedido-qr');
+      qr.hidden = false;
+      qr.src = '/api/pedidos/' + encodeURIComponent(token) + '/qr';
+    }
+    bloque.hidden = false;
+  } else if (status === 'cancelado') {
+    bloque.hidden = true;
+  }
+  if (status) dest.textContent = pendiente && status !== 'pendiente_pago' ? etiquetaEstado(status) + ' · esperando confirmación de pago' : etiquetaEstado(status);
+  else if (pendiente) dest.textContent = etiquetaEstado('pendiente_pago');
 }
 
 async function consultar(token) {
   try {
-    const respuesta = await fetch(`/api/pedidos/${encodeURIComponent(token)}`, { cache: 'no-store' });
+    const respuesta = await fetch('/api/pedidos/' + encodeURIComponent(token), { cache: 'no-store' });
     if (respuesta.status === 404) return { estado: 'desconocido' };
     if (!respuesta.ok) return null;
     const datos = await respuesta.json();
-    return { estado: datos.status, pickupCode: datos.pickupCode || null };
+    return { estado: typeof datos.status === 'string' ? datos.status : null, pickupCode: typeof datos.pickupCode === 'string' ? datos.pickupCode : null };
   } catch { return null; }
 }
 
 function seguir(token) {
   clearInterval(seguimiento);
   const tick = async () => {
+    if (!document.querySelector('#pedido-estado')) { clearInterval(seguimiento); return; }
     const consulta = await consultar(token);
-    const estado = consulta && consulta.estado;
-    const dest = document.querySelector('#pedido-estado');
-    if (!dest) return;
-    if (consulta && consulta.pickupCode) mostrarRetiro(token, consulta.pickupCode);
-    if (estado === 'desconocido') { dest.textContent = 'No encontramos ese pedido'; clearInterval(seguimiento); return; }
-    if (estado) dest.textContent = etiquetaEstado(estado);
-    if (estado === 'entregado' || estado === 'cancelado') clearInterval(seguimiento);
+    if (!consulta) return;
+    actualizarEstado(token, consulta.estado, consulta.pickupCode);
+    if (consulta.estado === 'desconocido' || consulta.estado === 'entregado' || consulta.estado === 'cancelado') clearInterval(seguimiento);
   };
   tick();
   seguimiento = setInterval(tick, 15000);
@@ -143,6 +183,7 @@ function reiniciar() {
   delete el.dataset.token;
   el.querySelector('#pedido-form').hidden = false;
   el.querySelector('#pedido-confirmacion').hidden = true;
+  el.querySelector('#pedido-confirmacion').innerHTML = '';
   history.replaceState(null, '', location.pathname + location.search);
   render();
 }
