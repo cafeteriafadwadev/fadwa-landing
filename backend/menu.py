@@ -85,18 +85,17 @@ def platform_catalog_url() -> str:
     return f"{base}/api/v1/public/catalog"
 
 
-def fetch_platform_menu() -> dict:
+def fetch_platform_menu(client_headers: dict[str, str] | None = None) -> dict:
     token = (os.environ.get("PUBLIC_API_TOKEN") or "").strip()
     if not token:
         raise MenuUpstreamError("PUBLIC_API_TOKEN no configurado")
-    payload = _leer_json(
-        platform_catalog_url(),
-        {
-            "Accept": "application/json",
-            "User-Agent": "FadwaLanding/1.0",
-            "Authorization": f"Bearer {token}",
-        },
-    )
+    headers = {
+        **(client_headers or {}),
+        "Accept": "application/json",
+        "User-Agent": "FadwaLanding/1.0",
+        "Authorization": f"Bearer {token}",
+    }
+    payload = _leer_json(platform_catalog_url(), headers)
     # Adaptar al shape que carta.js ya espera (categories[].items[]).
     return project_public(payload, source="platform-public-catalog")
 
@@ -109,11 +108,16 @@ def _no_vacio(menu: dict) -> dict:
     return menu
 
 
-def fetch_public_menu(url: str | None = None, *, permitir_vacio: bool = False) -> dict:
+def fetch_public_menu(
+    url: str | None = None,
+    *,
+    permitir_vacio: bool = False,
+    client_headers: dict[str, str] | None = None,
+) -> dict:
     """`permitir_vacio` solo para menus secundarios (Interludio) que pueden estar legitimamente sin productos."""
     comprobar = (lambda m: m) if permitir_vacio else _no_vacio
     if menu_source() == "platform":
-        return comprobar(fetch_platform_menu())
+        return comprobar(fetch_platform_menu(client_headers=client_headers))
     if not url:
         url = os.environ.get("MENU_UPSTREAM", DEFAULT_UPSTREAM)
     return comprobar(fetch_legacy_menu(url))

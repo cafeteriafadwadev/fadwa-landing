@@ -130,6 +130,24 @@ export function interpretar(status, body, catalogo = null) {
       pickupCode: pendientePago ? null : codigo,
       mensaje: pendientePago ? 'Pedido recibido. Falta confirmar el pago.' : 'Pedido recibido.' };
   }
+  if (codigo === 'pin_bloqueado_ip') {
+    return { tipo: 'mesa', borrarPin: true, mensaje: 'Demasiados intentos de PIN desde tu conexión. Espera 10 minutos e inténtalo de nuevo.' };
+  }
+  if (codigo === 'mesa_inactiva') {
+    return { tipo: 'mesa', mensaje: 'Esta mesa no está habilitada para pedidos por QR en este momento. Consulta con el equipo.' };
+  }
+  if (codigo === 'monto_excedido') {
+    return { tipo: 'invalido', mensaje: 'El monto del pedido supera el límite para pedido QR. Acércate a caja o avisa a tu garzón.' };
+  }
+  if (codigo === 'ip_bloqueada') {
+    return { tipo: 'bloqueado', mensaje: 'Tu conexión fue bloqueada temporalmente por seguridad. Pide ayuda en caja.' };
+  }
+  if (codigo === 'captcha_requerido') {
+    return { tipo: 'captcha', mensaje: 'Completa la verificación de seguridad antes de enviar tu pedido.' };
+  }
+  if (status === 403) {
+    return { tipo: 'bloqueado', mensaje: 'Tu conexión fue bloqueada temporalmente por seguridad. Pide ayuda en caja.' };
+  }
   if (status === 409) {
     if (codigo === 'mesa_ocupada') return { tipo: 'mesa', mensaje: 'Esta mesa ya tiene una cuenta abierta. Pide en caja o a quien te atiende.' };
     if (codigo === 'qr_cerrado') return { tipo: 'mesa', mensaje: 'El pedido por QR está cerrado en esta mesa. Pide en caja.' };
