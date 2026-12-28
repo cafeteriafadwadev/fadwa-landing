@@ -235,26 +235,43 @@ Ideal con aceite de oliva y pan pita, o sobre huevos, palta, carnes y verduras.<
     </div>
   </main>
   <footer class="site-footer"><div class="page-width footer-inner"><div><p class="footer-brand">FADWA</p><p>Café Cultura · Chillán</p></div><p class="footer-message">Nos encontramos alrededor de la mesa.</p><a href="#inicio">Volver arriba <span aria-hidden="true">↑</span></a></div></footer>
-  <aside id="pedido-panel" class="pedido-panel" aria-label="Tu pedido" hidden>
-    <p id="pedido-resumen" class="pedido-resumen">Tu pedido</p>
-    <form id="pedido-form" novalidate>
-      <ul id="pedido-lineas" class="pedido-lineas"></ul>
-      <label for="pedido-nombre">Tu nombre</label>
-      <input id="pedido-nombre" name="nombre" maxlength="40" autocomplete="given-name" required aria-describedby="pedido-datos-ayuda">
-      <label for="pedido-celular">Tu celular</label>
-      <div class="pedido-celular">
-        <span class="pedido-celular-prefijo" aria-hidden="true">+56 9</span>
-        <input id="pedido-celular" name="celular" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="20" placeholder="1234 5678" required aria-describedby="pedido-datos-ayuda">
+  <aside id="pedido-panel" class="pedido-panel" aria-label="Tu pedido" data-paso="barra" hidden>
+    <div id="pedido-barra" class="pedido-barra">
+      <div class="pedido-barra-info">
+        <p id="pedido-barra-resumen" class="pedido-barra-resumen">Tu pedido</p>
+        <p id="pedido-barra-modo" class="pedido-barra-modo"></p>
       </div>
-      <div id="pedido-pin-bloque" hidden>
-        <label for="pedido-pin">PIN de tu mesa (4 dígitos, está en la mesa)</label>
-        <input id="pedido-pin" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off">
+      <button type="button" id="pedido-revisar" class="button small">Revisar pedido</button>
+    </div>
+    <form id="pedido-form" novalidate hidden>
+      <p id="pedido-resumen" class="pedido-resumen">Tu pedido</p>
+      <div id="pedido-paso-productos" class="pedido-paso">
+        <ul id="pedido-lineas" class="pedido-lineas"></ul>
+        <div class="pedido-acciones">
+          <button type="button" id="pedido-continuar" class="button">Continuar con mis datos</button>
+          <button type="button" id="pedido-seguir" class="button secondary small">← Seguir agregando</button>
+        </div>
       </div>
-      <p class="field-help" id="pedido-datos-ayuda">Te pedimos tu nombre y celular para avisarte cuando tu pedido esté listo y para reconocerte en Club Fadwa.</p>
-      <button type="submit" id="pedido-enviar" class="button">Enviar pedido</button>
+      <div id="pedido-paso-datos" class="pedido-paso" hidden>
+        <p id="pedido-datos-resumen" class="pedido-datos-resumen"></p>
+        <label for="pedido-nombre">Tu nombre</label>
+        <input id="pedido-nombre" name="nombre" maxlength="40" autocomplete="given-name" required aria-describedby="pedido-datos-ayuda">
+        <label for="pedido-celular">Tu celular</label>
+        <div class="pedido-celular">
+          <span class="pedido-celular-prefijo" aria-hidden="true">+56 9</span>
+          <input id="pedido-celular" name="celular" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="20" placeholder="1234 5678" required aria-describedby="pedido-datos-ayuda">
+        </div>
+        <div id="pedido-pin-bloque" hidden>
+          <label for="pedido-pin">PIN de tu mesa (4 dígitos, está en la mesa)</label>
+          <input id="pedido-pin" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off">
+        </div>
+        <p class="field-help" id="pedido-datos-ayuda">Te pedimos tu nombre y celular para avisarte cuando tu pedido esté listo y para reconocerte en Club Fadwa.</p>
+        <p id="pedido-mensaje" role="status" aria-live="polite" hidden></p>
+        <button type="submit" id="pedido-enviar" class="button">Enviar pedido</button>
+        <button type="button" id="pedido-volver" class="button secondary small">← Editar productos</button>
+      </div>
     </form>
     <div id="pedido-confirmacion" hidden></div>
-    <p id="pedido-mensaje" role="status" hidden></p>
   </aside>
 </body>
 </html>

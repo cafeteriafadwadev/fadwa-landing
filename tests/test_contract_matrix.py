@@ -152,7 +152,10 @@ class ContractMatrixTest(unittest.TestCase):
                     self.assertEqual(body["codigo"], codigos[nombre], nombre)
                 self.assertEqual(got, status, nombre)
                 self.assertNotIn("la clave ya fue usada", json.dumps(body))
-                self.assertNotIn("producto no disponible", json.dumps(body))
+                if nombre == "order_422":
+                    self.assertEqual(body.get("detalle"), "producto no disponible: agotado")
+                else:
+                    self.assertNotIn("producto no disponible", json.dumps(body))
                 self.assertNotIn("La mesa ya tiene una cuenta", json.dumps(body))   # el detalle interno no sale al navegador
                 self.assertNotIn("PIN incorrecto", json.dumps(body))
 

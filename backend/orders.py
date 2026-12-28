@@ -16,6 +16,12 @@ import urllib.request
 MAX_BODY = 4096
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 KEY_RE = re.compile(r"^[A-Za-z0-9._:-]{8,128}$")
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
+_INTERNAL_CODE_RE = re.compile(r"\b(?:RF|ADR)-\d+\b", re.IGNORECASE)
+_INTERNAL_LEAK_RE = re.compile(
+    r"(traceback|psycopg|exception|\bsql\b|\bselect\s+|\binsert\s+|\bupdate\s+|\bdelete\s+|file\s+\"/)" ,
+    re.IGNORECASE,
+)
 MENSAJES = {404: "no encontrado", 409: "conflicto con el estado del pedido o de la mesa", 422: "pedido no valido",
             429: "demasiados intentos"}
 CODIGOS = {409: ("clave_reutilizada", "mesa_ocupada", "qr_cerrado"), 422: ("pedido_invalido", "qr_invalido", "pin_incorrecto"),
@@ -29,6 +35,19 @@ def enabled() -> bool:
 
 def _base() -> str:
     return (os.environ.get("PLATFORM_PUBLIC_URL") or os.environ.get("BACKEND_URL") or "http://127.0.0.1:8000").rstrip("/")
+
+
+def _safe_detalle(raw: object) -> str | None:
+    if isinstance(raw, list) and raw and isinstance(raw[0], dict):
+        raw = raw[0].get("msg")
+    if not isinstance(raw, str):
+        return None
+    limpio = _CONTROL_RE.sub(" ", raw)
+    limpio = _INTERNAL_CODE_RE.sub("", limpio)
+    limpio = " ".join(limpio.split()).strip(" .:-")
+    if not limpio or _INTERNAL_LEAK_RE.search(limpio):
+        return None
+    return limpio[:160]
 
 
 def _call(method: str, path: str, headers: dict[str, str], body: bytes | None = None) -> tuple[int, dict]:
@@ -52,12 +71,19 @@ def _call(method: str, path: str, headers: dict[str, str], body: bytes | None = 
             detail = json.loads(error.read(MAX_BODY * 8).decode("utf-8"))
         except ValueError:
             detail = {}
-        # Solo pasan codigos de negocio conocidos; el detalle interno de platform no sale al navegador.
+        # Solo pasan codigos de negocio conocidos; en 422 se reenvia ademas un detalle saneado y seguro para el cliente.
         if error.code in MENSAJES:
-            codigo = (detail.get("detail") or {}).get("codigo") if isinstance(detail.get("detail"), dict) else None
+            raw_detail = detail.get("detail")
+            codigo = raw_detail.get("codigo") if isinstance(raw_detail, dict) else None
             if codigo not in CODIGOS.get(error.code, ()):
                 codigo = None
-            return error.code, {"error": MENSAJES[error.code], "codigo": codigo}
+            payload: dict = {"error": MENSAJES[error.code], "codigo": codigo}
+            if error.code == 422 and codigo in (None, "pedido_invalido"):
+                raw_msg = raw_detail.get("detalle") if isinstance(raw_detail, dict) else raw_detail
+                detalle = _safe_detalle(raw_msg)
+                if detalle:
+                    payload["detalle"] = detalle
+            return error.code, payload
         return UNAVAILABLE
     except (urllib.error.URLError, TimeoutError, OSError, ValueError):
         return UNAVAILABLE

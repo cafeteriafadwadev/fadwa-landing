@@ -308,5 +308,49 @@ class CelularYBarreraPagoTest(unittest.TestCase):
             self.assertNotRegex(visible, r"RF-\d+", nombre)
 
 
+
+    @unittest.skipUnless(shutil.which("node"), "node no disponible")
+    def test_interpretar_422_mensajes_claros_y_nombre_producto(self):
+        r = self.run_js("""
+          const cat = new Map([['sopa-del-dia', { title: 'Sopa del día' }], ['cafe-1', { title: 'Espresso' }]]);
+          console.log(JSON.stringify({
+            qr: L.interpretar(422, { codigo: 'qr_invalido' }, cat),
+            pin: L.interpretar(422, { codigo: 'pin_incorrecto' }, cat),
+            cel: L.interpretar(422, { codigo: 'pedido_invalido', detalle: 'celular chileno inválido' }, cat),
+            nom: L.interpretar(422, { codigo: 'pedido_invalido', detalle: 'indica tu nombre para el pedido' }, cat),
+            sopa: L.interpretar(422, { codigo: 'pedido_invalido', detalle: 'producto no disponible: sopa-del-dia' }, cat),
+            varios: L.interpretar(422, { codigo: 'pedido_invalido', detalle: 'producto no disponible: sopa-del-dia, cafe-1' }, cat),
+            otro: L.interpretar(422, { codigo: 'pedido_invalido', detalle: 'RF-050 cantidad máxima superada' }, cat),
+          }));""")
+        self.assertIn("expiró o no es válido", r["qr"]["mensaje"])
+        self.assertIn("no coincide", r["pin"]["mensaje"])
+        self.assertTrue(r["pin"]["borrarPin"])
+        self.assertIn("+56 9 1234 5678", r["cel"]["mensaje"])
+        self.assertNotIn("refrescarCarta", r["cel"])
+        self.assertIn("nombre", r["nom"]["mensaje"].lower())
+        self.assertNotIn("refrescarCarta", r["nom"])
+        self.assertEqual(r["sopa"]["mensaje"], "Sopa del día ya no está disponible. Actualizamos la carta para que ajustes tu pedido.")
+        self.assertTrue(r["sopa"]["refrescarCarta"])
+        self.assertEqual(r["varios"]["mensaje"], "Sopa del día, Espresso ya no están disponibles. Actualizamos la carta para que ajustes tu pedido.")
+        self.assertTrue(r["varios"]["refrescarCarta"])
+        self.assertNotIn("RF-050", r["otro"]["mensaje"])
+        self.assertNotIn("refrescarCarta", r["otro"])
+
+    def test_flujo_pasos_oculta_datos_hasta_continuar_y_mensaje_sobre_boton(self):
+        html = (FRONT / "carta.html").read_text(encoding="utf-8")
+        self.assertIn('id="pedido-barra"', html)
+        self.assertIn('id="pedido-revisar"', html)
+        self.assertIn('id="pedido-continuar"', html)
+        self.assertIn('id="pedido-seguir"', html)
+        self.assertIn('id="pedido-volver"', html)
+        self.assertRegex(html, r'<div id="pedido-paso-datos"[^>]*\bhidden\b')
+        # El bloque de datos contiene nombre, celular y PIN; el mensaje va ANTES del botón Enviar pedido.
+        paso_datos = html[html.index('id="pedido-paso-datos"'):html.index('id="pedido-confirmacion"')]
+        self.assertIn('id="pedido-nombre"', paso_datos)
+        self.assertIn('id="pedido-celular"', paso_datos)
+        self.assertIn('id="pedido-pin-bloque"', paso_datos)
+        self.assertLess(paso_datos.index('id="pedido-mensaje"'), paso_datos.index('id="pedido-enviar"'))
+
+
 if __name__ == "__main__":
     unittest.main()
