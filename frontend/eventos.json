@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "fuente": "static",
+  "lugar": "Arturo Prat 430, local 14, Chillán",
+  "instagram": "https://www.instagram.com/fadwacafecultura",
+  "proximos": [],
+  "pasados": [
+    {
+      "id": "miradas-que-pintan",
+      "titulo": "Miradas que Pintan",
+      "tipo": "Exposición artística",
+      "fecha": "Miércoles 28 de octubre de 2026",
+      "hora": "",
+      "descripcion": "Exposición artística de los alumnos del taller de la profesora Carla Castilla, junto a danza árabe, música en vivo con violín y gastronomía árabe.",
+      "lugar": "Arturo Prat 430, local 14, Chillán",
+      "instagram": "https://www.instagram.com/fadwacafecultura/reel/DfipLFSNqZz/",
+      "portada": "img/eventos/miradas-que-pintan.svg",
+      "portadaAlt": "Ilustración de un lienzo en caballete bajo un arco árabe, con paleta y pincel"
+    },
+    {
+      "id": "inauguracion-fadwa-cafe-cultura",
+      "titulo": "Inauguración de Fadwa Café Cultura",
+      "tipo": "Apertura cultural",
+      "fecha": "Lunes 19 de mayo de 2025",
+      "hora": "",
+      "descripcion": "Abrimos nuestras puertas en Chillán con una experiencia llena de sabor, arte y danza, junto a la bailarina Daniela Acevedo, para compartir la cultura chileno-árabe alrededor de la mesa.",
+      "lugar": "Arturo Prat 430, local 14, Chillán",
+      "instagram": "https://www.instagram.com/fadwacafecultura",
+      "portada": "img/eventos/inauguracion-fadwa.svg",
+      "portadaAlt": "Ilustración de una taza dorada bajo un arco árabe, con flores y notas musicales"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+/* Eventos — estilos propios de eventos.html. carta.css se importa solo para lectura y no se modifica. */
+:root{--terracota:#b5563a}
+@media(min-width:761px){body.pagina-eventos .site-header{min-height:76px}}
+body.pagina-eventos .intro{padding:30px 0 26px}
+body.pagina-eventos .brand-stamp{width:140px}
+body.pagina-eventos .site-footer{padding:24px 0}
+.eventos-volver span{margin-left:0;margin-right:8px}
+/* carta.css oculta el primer enlace del encabezado en pantallas chicas; en Eventos ese enlace es «← Inicio» y debe verse. */
+body.pagina-eventos .header-links>a.eventos-volver:first-child{display:inline}
+.eventos-layout{border-top:1px solid var(--line);padding-top:24px;padding-bottom:36px}
+.eventos-section{margin-bottom:30px}
+.eventos-section:last-child{margin-bottom:0}
+.eventos-section .section-heading{margin-bottom:14px}
+.eventos-section .section-heading h2{font-size:36px}
+.eventos-status{margin:0 0 22px;padding:12px 16px;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:4px;background:var(--paper);color:var(--muted);font-size:14px}
+.eventos-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.evento-card{display:grid;grid-template-columns:176px minmax(0,1fr);background:var(--paper);border:1px solid var(--line);border-radius:6px;overflow:hidden;box-shadow:0 1px 0 rgba(54,33,20,.03);transition:border-color .2s ease,transform .2s ease,box-shadow .2s ease}
+.evento-card:hover{border-color:#cdb98d;transform:translateY(-2px);box-shadow:0 10px 24px rgba(54,33,20,.08)}
+.evento-portada{position:relative;background:#efe7d6;min-height:100%}
+.evento-portada img{display:block;width:100%;height:100%;object-fit:cover}
+.evento-cuerpo{display:flex;flex-direction:column;gap:5px;padding:14px 20px 15px}
+.evento-meta{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.evento-etiqueta{margin:0;padding:4px 12px;border-radius:999px;background:var(--terracota);color:#fff8f2;font-size:10.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase}
+.evento-etiqueta.es-pasado{background:#4c6666}
+.evento-tipo{margin:0;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);font-weight:600}
+.evento-titulo{margin:2px 0 0;font:700 27px/1.05 var(--serif);letter-spacing:-.01em;color:var(--brown)}
+.evento-fecha{margin:0;font-size:14px;color:var(--brown);font-weight:500}
+.evento-desc{margin:0;color:var(--muted);font-size:14px;line-height:1.55}
+.evento-lugar{margin:1px 0 0;font-size:13.5px;color:var(--brown)}
+.evento-link{margin-top:auto;padding-top:2px;align-self:flex-start;font-size:13.5px;font-weight:500;color:var(--teal);text-underline-offset:4px}
+.evento-link:hover{color:var(--brown)}
+.eventos-vacio{grid-column:1/-1;display:flex;align-items:center;gap:18px;padding:16px 26px;border:1px dashed #cdb98d;border-radius:6px;background:linear-gradient(90deg,#fffdf7,#f8f1e2)}
+.eventos-vacio-icono{flex:0 0 auto;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;border:1px solid var(--gold);color:var(--gold);font-size:19px}
+.eventos-vacio p{margin:0;font:500 22px/1.35 var(--serif);color:var(--brown)}
+.eventos-vacio a{color:var(--teal);text-underline-offset:4px}
+.footer-direccion{margin:0;font-size:14px;letter-spacing:.04em}
+@media(min-width:1101px){
+  /* Escritorio: secciones compactas y tarjetas horizontales en 2 columnas, para ver todo en una vista normal. */
+  body.pagina-eventos .intro{padding:12px 0 10px}
+  body.pagina-eventos .intro h1{font-size:62px;margin-bottom:12px}
+  body.pagina-eventos .brand-stamp{width:124px;padding:12px 18px}
+  .eventos-layout{padding-top:12px;padding-bottom:12px}
+  .eventos-section{margin-bottom:16px}
+  .eventos-section .section-heading{margin-bottom:10px}
+  .eventos-section .section-heading h2{font-size:32px}
+  .eventos-vacio{padding:12px 24px}
+  .evento-card{grid-template-columns:190px minmax(0,1fr)}
+  .evento-cuerpo{padding:12px 18px 13px;gap:4px}
+  body.pagina-eventos .site-footer{padding:12px 0}
+}
+@media(max-width:1100px){.evento-card{grid-template-columns:160px minmax(0,1fr)}}
+@media(max-width:900px){.eventos-grid{grid-template-columns:1fr}.evento-card{grid-template-columns:220px minmax(0,1fr)}}
+@media(max-width:600px){
+  body.pagina-eventos .site-header{min-height:0}
+  .eventos-layout{padding-top:24px;padding-bottom:40px}
+  .eventos-section{margin-bottom:38px}
+  .eventos-section .section-heading h2{font-size:34px}
+  .eventos-grid{gap:18px}
+  .evento-card{grid-template-columns:1fr}
+  .evento-portada{aspect-ratio:16/9}
+  .evento-cuerpo{padding:16px 18px 18px}
+  .evento-titulo{font-size:27px}
+  .eventos-vacio{padding:18px;gap:14px}
+  .eventos-vacio p{font-size:19px}
+  .footer-direccion{width:100%}
+}
+@media(prefers-reduced-motion:reduce){.evento-card{transition:none}.evento-card:hover{transform:none}}

@@ -103,6 +103,7 @@
   .link:nth-child(1){ animation-delay:.40s; }
   .link:nth-child(2){ animation-delay:.50s; }
   .link:nth-child(3){ animation-delay:.60s; }
+  .link:nth-child(4){ animation-delay:.70s; }
 
   /* Esquinas ornamentales doradas — firma tomada del marco del logo */
   .corner{
