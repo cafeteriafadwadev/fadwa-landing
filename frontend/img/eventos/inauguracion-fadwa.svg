@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img">
+<rect width="800" height="500" fill="#4c6666"/>
+
+<defs><pattern id="trama2" width="48" height="48" patternUnits="userSpaceOnUse"><g fill="none" stroke="#ebd9ac" stroke-width="1" opacity=".12"><path d="M24 2 L31 17 L46 24 L31 31 L24 46 L17 31 L2 24 L17 17 Z"/></g></pattern></defs>
+<rect width="800" height="500" fill="url(#trama2)"/>
+<line x1="30" y1="40" x2="770" y2="40" stroke="#ebd9ac" stroke-width="1.5" opacity=".8"/>
+<line x1="30" y1="48" x2="770" y2="48" stroke="#ebd9ac" stroke-width="1" opacity=".5"/>
+<line x1="30" y1="452" x2="770" y2="452" stroke="#ebd9ac" stroke-width="1" opacity=".5"/>
+<line x1="30" y1="460" x2="770" y2="460" stroke="#ebd9ac" stroke-width="1.5" opacity=".8"/>
+<!-- arco -->
+<path d="M262 420 V226 C262 150 326 128 400 80 C474 128 538 150 538 226 V420 Z" fill="none" stroke="#c9a45c" stroke-width="3"/>
+<path d="M284 420 V230 C284 166 338 146 400 106 C462 146 516 166 516 230 V420" fill="none" stroke="#ebd9ac" stroke-width="1.5" opacity=".7"/>
+<!-- taza lineal dorada -->
+<g fill="none" stroke="#ebd9ac" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M330 262 H470 V300 C470 334 440 352 400 352 C360 352 330 334 330 300 Z"/>
+<path d="M470 274 C500 272 504 306 472 312"/>
+<path d="M318 372 H482"/>
+<path d="M376 236 C368 222 384 214 376 200"/>
+<path d="M400 236 C392 222 408 214 400 200"/>
+<path d="M424 236 C416 222 432 214 424 200"/>
+</g>
+<!-- flores doradas a los lados -->
+<g fill="none" stroke="#c9a45c" stroke-width="3">
+<polygon points="190.0,266.0 199.4,277.4 214.0,276.0 212.6,290.6 224.0,300.0 212.6,309.4 214.0,324.0 199.4,322.6 190.0,334.0 180.6,322.6 166.0,324.0 167.4,309.4 156.0,300.0 167.4,290.6 166.0,276.0 180.6,277.4" fill="none" stroke="#c9a45c" stroke-width="2.5" stroke-linejoin="round"/>
+<polygon points="610.0,266.0 619.4,277.4 634.0,276.0 632.6,290.6 644.0,300.0 632.6,309.4 634.0,324.0 619.4,322.6 610.0,334.0 600.6,322.6 586.0,324.0 587.4,309.4 576.0,300.0 587.4,290.6 586.0,276.0 600.6,277.4" fill="none" stroke="#c9a45c" stroke-width="2.5" stroke-linejoin="round"/>
+</g>
+<path d="M190 334 V400 M610 334 V400" stroke="#c9a45c" stroke-width="2.5"/>
+<path d="M190 370 q-22 -6 -28 -26 q24 2 28 26 M610 370 q22 -6 28 -26 q-24 2 -28 26" fill="none" stroke="#c9a45c" stroke-width="2.5"/>
+<!-- notas musicales (danza y música de la inauguración) -->
+<g fill="#c9a45c">
+<ellipse cx="150" cy="190" rx="11" ry="8" transform="rotate(-20 150 190)"/>
+<rect x="158" y="130" width="4" height="58"/>
+<path d="M162 130 q22 6 20 30 q-2 -16 -20 -20 Z"/>
+<ellipse cx="640" cy="186" rx="11" ry="8" transform="rotate(-20 640 186)"/>
+<ellipse cx="676" cy="178" rx="11" ry="8" transform="rotate(-20 676 178)"/>
+<rect x="648" y="126" width="4" height="58"/>
+<rect x="684" y="118" width="4" height="58"/>
+<path d="M648 126 L688 118 V130 L648 138 Z"/>
+</g>
+</svg>

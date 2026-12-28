@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#307f80">
+  <title>Eventos · Fadwa Café Cultura</title>
+  <meta name="description" content="Eventos de Fadwa Café Cultura en Chillán: exposiciones, arte, música y cultura árabe alrededor de la mesa.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_CL">
+  <meta property="og:title" content="Eventos · Fadwa Café Cultura">
+  <meta property="og:description" content="Exposiciones, arte y cultura en Fadwa Café Cultura, Chillán.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="carta.css">
+  <link rel="stylesheet" href="eventos.css">
+  <script src="/eventos.js" type="module"></script>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/img/logo-fadwa.png" type="image/png">
+  <link rel="apple-touch-icon" href="/img/logo-fadwa.png">
+</head>
+<body id="inicio" class="pagina-eventos">
+  <a href="#eventos" class="skip-link">Saltar a los eventos</a>
+  <header class="site-header">
+    <a class="wordmark" href="index.html" aria-label="Fadwa Café Cultura, inicio">FADWA<span>CAFÉ CULTURA</span></a>
+    <nav class="header-links" aria-label="Secciones de Fadwa">
+      <a class="eventos-volver" href="index.html"><span aria-hidden="true">←</span>Inicio</a>
+      <a href="carta.html">Carta</a>
+      <a href="https://www.instagram.com/fadwacafecultura" target="_blank" rel="noopener noreferrer">Instagram <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+  <main>
+    <div class="intro page-width">
+      <div class="intro-copy"><p class="eyebrow">ARTE, ENCUENTRO Y CULTURA</p><h1>Nuestros <em>eventos.</em></h1><p>Más que un café, una tradición que conecta culturas, arte e historias en Chillán.</p></div>
+      <div class="brand-stamp"><img src="img/logo-fadwa.png" alt="Fadwa Café Cultura" width="520" height="575"></div>
+    </div>
+
+    <div class="eventos-layout page-width" id="eventos">
+      <p id="eventos-status" class="eventos-status" role="status" hidden></p>
+
+      <section class="eventos-section" aria-labelledby="heading-proximos">
+        <div class="section-heading"><div><p class="section-number">01 / FADWA</p><h2 id="heading-proximos">Próximos encuentros</h2><p class="section-subtitle">Lo que viene en nuestra mesa.</p></div><span class="section-diamond" aria-hidden="true">◇</span></div>
+        <div id="eventos-proximos" class="eventos-grid" aria-live="polite">
+          <div class="eventos-vacio">
+            <span class="eventos-vacio-icono" aria-hidden="true">✦</span>
+            <p>Pronto anunciaremos nuevos encuentros culturales. Síguenos en <a href="https://www.instagram.com/fadwacafecultura" target="_blank" rel="noopener noreferrer">@fadwacafecultura</a>.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="eventos-section" aria-labelledby="heading-pasados">
+        <div class="section-heading"><div><p class="section-number">02 / FADWA</p><h2 id="heading-pasados">Así lo vivimos</h2><p class="section-subtitle">Encuentros que ya compartimos.</p></div><span class="section-diamond" aria-hidden="true">◇</span></div>
+        <div id="eventos-pasados" class="eventos-grid" aria-live="polite"></div>
+      </section>
+    </div>
+  </main>
+  <footer class="site-footer"><div class="page-width footer-inner"><div><p class="footer-brand">FADWA</p><p>Café Cultura · Chillán</p></div><p class="footer-message">Nos encontramos alrededor de la mesa.</p><p class="footer-direccion">Arturo Prat 430, local 14, Chillán</p></div></footer>
+</body>
+</html>
