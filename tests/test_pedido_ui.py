@@ -27,7 +27,7 @@ def load_server():
 
 class ConfigTest(unittest.TestCase):
     def config(self, **env):
-        base = {"ORDERS_ENABLED": "", "MENU_SOURCE": ""}
+        base = {"ORDERS_ENABLED": "", "MENU_SOURCE": "", "TURNSTILE_SITE_KEY": ""}
         with mock.patch.dict(os.environ, {**base, **env}):
             server = ThreadingHTTPServer(("127.0.0.1", 0), load_server().Handler)
             threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -39,15 +39,15 @@ class ConfigTest(unittest.TestCase):
                 server.server_close()
 
     def test_apagado_por_defecto(self):
-        self.assertEqual(self.config(), {"ordersEnabled": False})
+        self.assertEqual(self.config(), {"ordersEnabled": False, "turnstileSiteKey": ""})
 
     def test_orders_sin_platform_no_activa_ui(self):
         # Los ids de la carta legacy no existen en platform: no se puede pedir con ellos.
-        self.assertEqual(self.config(ORDERS_ENABLED="1", MENU_SOURCE="legacy"), {"ordersEnabled": False})
+        self.assertEqual(self.config(ORDERS_ENABLED="1", MENU_SOURCE="legacy"), {"ordersEnabled": False, "turnstileSiteKey": ""})
 
     def test_solo_con_ambos_flags(self):
-        self.assertEqual(self.config(ORDERS_ENABLED="1", MENU_SOURCE="platform"), {"ordersEnabled": True})
-        self.assertEqual(self.config(ORDERS_ENABLED="0", MENU_SOURCE="platform"), {"ordersEnabled": False})
+        self.assertEqual(self.config(ORDERS_ENABLED="1", MENU_SOURCE="platform"), {"ordersEnabled": True, "turnstileSiteKey": ""})
+        self.assertEqual(self.config(ORDERS_ENABLED="0", MENU_SOURCE="platform"), {"ordersEnabled": False, "turnstileSiteKey": ""})
 
 
 class MarkupTest(unittest.TestCase):
@@ -350,6 +350,29 @@ class CelularYBarreraPagoTest(unittest.TestCase):
         self.assertIn('id="pedido-celular"', paso_datos)
         self.assertIn('id="pedido-pin-bloque"', paso_datos)
         self.assertLess(paso_datos.index('id="pedido-mensaje"'), paso_datos.index('id="pedido-enviar"'))
+
+
+    def test_codigos_antiabuso_mensajes_claros_y_contenedor_turnstile(self):
+        r = self.run_js("""
+          const r = {
+            pinIp: L.interpretar(429, { codigo: 'pin_bloqueado_ip' }),
+            mesaInactiva: L.interpretar(422, { codigo: 'mesa_inactiva' }),
+            monto: L.interpretar(422, { codigo: 'monto_excedido' }),
+            ipBloq: L.interpretar(403, { codigo: 'ip_bloqueada' }),
+            captcha: L.interpretar(403, { codigo: 'captcha_requerido' }),
+          };
+          console.log(JSON.stringify(r));""")
+        self.assertEqual(r["pinIp"]["mensaje"], "Demasiados intentos de PIN desde tu conexión. Espera 10 minutos e inténtalo de nuevo.")
+        self.assertTrue(r["pinIp"]["borrarPin"])
+        self.assertEqual(r["mesaInactiva"]["mensaje"], "Esta mesa no está habilitada para pedidos por QR en este momento. Consulta con el equipo.")
+        self.assertEqual(r["monto"]["mensaje"], "El monto del pedido supera el límite para pedido QR. Acércate a caja o avisa a tu garzón.")
+        self.assertEqual(r["ipBloq"]["mensaje"], "Tu conexión fue bloqueada temporalmente por seguridad. Pide ayuda en caja.")
+        self.assertEqual(r["captcha"]["mensaje"], "Completa la verificación de seguridad antes de enviar tu pedido.")
+
+        html = (FRONT / "carta.html").read_text(encoding="utf-8")
+        paso_datos = html[html.index('id="pedido-paso-datos"'):html.index('id="pedido-confirmacion"')]
+        self.assertRegex(paso_datos, r'<div id="pedido-turnstile"[^>]*\bhidden\b')
+        self.assertLess(paso_datos.index('id="pedido-turnstile"'), paso_datos.index('id="pedido-enviar"'))
 
 
 if __name__ == "__main__":

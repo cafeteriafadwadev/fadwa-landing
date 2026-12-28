@@ -66,4 +66,4 @@ textarea,select{font:inherit;color:inherit}textarea:focus-visible,select:focus-v
 .pedido-espera p+p{margin-top:6px}
 .pedido-espera-titulo{font:600 19px/1.25 var(--serif);color:var(--teal)}
 .retiro-qr{display:block;margin:0 auto 8px;width:176px;height:176px;background:#fff;padding:6px;border:1px solid var(--line);border-radius:4px}
-
+.pedido-turnstile:not([hidden]){margin-top:12px;display:flex;justify-content:center}

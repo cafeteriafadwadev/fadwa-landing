@@ -14,11 +14,59 @@ let paso = 'barra'; // 'barra' -> 'revisar' -> 'datos'
 let enviando = false;
 let seguimiento = null;
 let alRefrescar = () => {};
+let turnstileSiteKey = '';
+let turnstileToken = '';
+let turnstileWidgetId = null;
+let turnstileCargando = null;
 
 const panel = () => document.querySelector('#pedido-panel');
 
 function textoProductos(n) {
   return n === 1 ? '1 producto' : `${n} productos`;
+}
+
+function cargarTurnstile() {
+  if (window.turnstile && typeof window.turnstile.render === 'function') return Promise.resolve(window.turnstile);
+  if (turnstileCargando) return turnstileCargando;
+  turnstileCargando = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    s.async = true;
+    s.defer = true;
+    s.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error('turnstile no disponible')));
+    s.onerror = () => reject(new Error('no se pudo cargar turnstile'));
+    document.head.appendChild(s);
+  });
+  return turnstileCargando;
+}
+
+function montarTurnstile() {
+  const cont = panel()?.querySelector('#pedido-turnstile');
+  if (!cont) return;
+  if (!turnstileSiteKey) {
+    cont.hidden = true;
+    return;
+  }
+  cont.hidden = false;
+  if (turnstileWidgetId !== null) return;
+  cargarTurnstile().then(ts => {
+    if (turnstileWidgetId !== null || !cont.isConnected) return;
+    turnstileWidgetId = ts.render(cont, {
+      sitekey: turnstileSiteKey,
+      callback: tok => { turnstileToken = typeof tok === 'string' ? tok : ''; },
+      'expired-callback': () => { turnstileToken = ''; },
+      'error-callback': () => { turnstileToken = ''; },
+    });
+  }).catch(() => {
+    turnstileToken = '';
+  });
+}
+
+function reiniciarTurnstile() {
+  turnstileToken = '';
+  if (turnstileWidgetId !== null && window.turnstile && typeof window.turnstile.reset === 'function') {
+    try { window.turnstile.reset(turnstileWidgetId); } catch { /* noop */ }
+  }
 }
 
 function render() {
@@ -48,6 +96,7 @@ function render() {
   form.hidden = paso === 'barra';
   pasoProductos.hidden = paso !== 'revisar';
   pasoDatos.hidden = paso !== 'datos';
+  if (paso === 'datos') montarTurnstile();
 
   const lineas = [...carrito.entries()].map(([clave, q]) => {
     const { id, variantId } = parsearLinea(clave);
@@ -107,8 +156,13 @@ async function enviar() {
     campoPin.focus();
     return;
   }
+  if (turnstileSiteKey && !turnstileToken) {
+    mensaje('Completa la verificación de seguridad antes de enviar tu pedido.', 'error');
+    return;
+  }
   const cuerpo = armarCuerpo(carrito, campoNombre.value, qrMesa ? { token: qrMesa, pin } : null, celular);
   const clave = claveParaCuerpo(claveEstado, cuerpo);
+  const payload = turnstileSiteKey && turnstileToken ? { ...cuerpo, turnstileToken } : cuerpo;
   enviando = true;
   render();
   mensaje('Enviando tu pedido…');
@@ -118,7 +172,7 @@ async function enviar() {
     const respuesta = await fetch('/api/pedidos', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Idempotency-Key': clave },
-      body: JSON.stringify(cuerpo),
+      body: JSON.stringify(payload),
     });
     status = respuesta.status;
     body = await respuesta.json().catch(() => null);
@@ -126,6 +180,7 @@ async function enviar() {
     status = 0;
   }
   enviando = false;
+  if (turnstileSiteKey) reiniciarTurnstile();
   const resultado = interpretar(status, body, catalogo);
   if (resultado.renovarClave) claveEstado.clave = null;
   if (resultado.tipo === 'ok') {
@@ -243,12 +298,13 @@ export function actualizarCatalogo(menu) {
 
 export async function iniciarPedido(refrescar) {
   alRefrescar = refrescar;
-  let config = { ordersEnabled: false };
+  let config = { ordersEnabled: false, turnstileSiteKey: '' };
   try {
     const r = await fetch('/api/config', { cache: 'no-store' });
     if (r.ok) config = await r.json();
   } catch { /* sin config: el pedido queda apagado */ }
   if (!config.ordersEnabled) return false;
+  turnstileSiteKey = typeof config.turnstileSiteKey === 'string' ? config.turnstileSiteKey.trim() : '';
   document.body.classList.add('pedidos-activos');
   const el = panel();
   el.addEventListener('click', evento => {

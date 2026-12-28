@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+import client_context
 import orders
 import ratelimit
 import seguridad
@@ -18,6 +19,7 @@ from menu import DEFAULT_UPSTREAM, MenuUpstreamError, fetch_public_menu, menu_so
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = ROOT / "frontend"
 LIMITE_PEDIDOS = ratelimit.desde_entorno()
+LIMITE_MENU = ratelimit.menu_desde_entorno()
 BLOCKED = ("/admin.html", "/admin.js", "/api/admin", "/api/auth", "/api/session")
 
 
@@ -67,11 +69,22 @@ class Handler(BaseHTTPRequestHandler):
     def _https(self) -> bool:
         return (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower() == "https" or bool(os.environ.get("RAILWAY_ENVIRONMENT"))
 
+    def _contexto_cliente(self) -> client_context.ContextoCliente:
+        return client_context.extraer(self.headers, self.client_address[0])
+
+    def _ip_limite(self) -> str:
+        return ratelimit.ip_cliente(
+            self.client_address[0],
+            self.headers.get("X-Forwarded-For"),
+            self.headers.get("CF-Connecting-IP"),
+        )
+
     def end_headers(self) -> None:
         """Punto unico por el que sale TODA respuesta: aqui se agregan las cabeceras de seguridad (ver seguridad.py)."""
         for nombre, valor in seguridad.cabeceras(self._https()):
             self.send_header(nombre, valor)
         super().end_headers()
+
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
@@ -86,24 +99,49 @@ class Handler(BaseHTTPRequestHandler):
             body["menuSource"] = source
             self._json(200, body)
             return
+        if path.startswith("/api/") and not client_context.edge_autorizado(self.headers):
+            self._json(403, {"error": "acceso no autorizado", "codigo": "origen_invalido"})
+            return
         if path == "/api/config":
-            self._json(200, {"ordersEnabled": orders.enabled() and menu_source() == "platform"})
+            self._json(200, {
+                "ordersEnabled": orders.enabled() and menu_source() == "platform",
+                "turnstileSiteKey": client_context.turnstile_site_key(),
+            })
             return
         if path == "/api/menu":
+            permitido, espera = LIMITE_MENU.permitir_con_espera(self._ip_limite())
+            if not permitido:
+                self._json(
+                    429,
+                    {"error": "demasiadas consultas de carta, espera un momento", "codigo": "limite_tasa"},
+                    extra_headers={"Retry-After": str(espera)},
+                )
+                return
+            ctx = self._contexto_cliente()
+            signed = client_context.cabeceras_firmadas(ctx)
             try:
-                self._json(200, fetch_public_menu(menu_url(parsed.query), permitir_vacio=parse_qs(parsed.query).get("menu", [""])[0] == "interludio"))
+                self._json(
+                    200,
+                    fetch_public_menu(
+                        menu_url(parsed.query),
+                        permitir_vacio=parse_qs(parsed.query).get("menu", [""])[0] == "interludio",
+                        client_headers=signed,
+                    ),
+                )
             except (MenuUpstreamError, ValueError, OSError):  # incluye la carta vacia: nunca se publica un menu sin productos
                 self._json(502, {"error": "la carta vigente no respondio"})
             return
         if path.startswith("/api/pedidos/") and path.endswith("/qr") and orders.enabled():
-            status, body = orders.get_pickup_qr(path[len("/api/pedidos/"):-len("/qr")])
+            signed = client_context.cabeceras_firmadas(self._contexto_cliente())
+            status, body = orders.get_pickup_qr(path[len("/api/pedidos/"):-len("/qr")], client_headers=signed)
             if status == 200:
                 self._bytes(200, "image/svg+xml", body)
             else:
                 self._json(status, body)
             return
         if path.startswith("/api/pedidos/") and orders.enabled():
-            status, body = orders.get_order(path.rsplit("/", 1)[-1])
+            signed = client_context.cabeceras_firmadas(self._contexto_cliente())
+            status, body = orders.get_order(path.rsplit("/", 1)[-1], client_headers=signed)
             self._json(status, body)
             return
         if path.startswith("/api/"):
@@ -126,10 +164,19 @@ class Handler(BaseHTTPRequestHandler):
         self.do_GET()
 
     def do_POST(self) -> None:
-        if urlparse(self.path).path == "/api/pedidos" and orders.enabled():
-            ip = ratelimit.ip_cliente(self.client_address[0], self.headers.get("X-Forwarded-For"))
-            if not LIMITE_PEDIDOS.permitir(ip):
-                self._json(429, {"error": "demasiados envios, espera un minuto", "codigo": "limite"})
+        path = urlparse(self.path).path
+        if path.startswith("/api/") and not client_context.edge_autorizado(self.headers):
+            self._json(403, {"error": "acceso no autorizado", "codigo": "origen_invalido"})
+            return
+        if path == "/api/pedidos" and orders.enabled():
+            ip = self._ip_limite()
+            permitido, espera = LIMITE_PEDIDOS.permitir_con_espera(ip)
+            if not permitido:
+                self._json(
+                    429,
+                    {"error": "demasiados envios, espera un minuto", "codigo": "limite"},
+                    extra_headers={"Retry-After": str(espera)},
+                )
                 return
             try:
                 length = int(self.headers.get("Content-Length") or 0)
@@ -139,7 +186,14 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(413, {"error": "pedido demasiado grande"})
                 return
             raw = self.rfile.read(length)
-            status, body = orders.create_order(raw, self.headers.get("Idempotency-Key"))
+            ctx = self._contexto_cliente()
+            signed = client_context.cabeceras_firmadas(ctx)
+            status, body = orders.create_order(
+                raw,
+                self.headers.get("Idempotency-Key"),
+                client_headers=signed,
+                remote_ip=ctx.ip,
+            )
             self._json(status, body)
             return
         self._json(405, {"error": "este borde no escribe la carta"})
@@ -162,12 +216,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(datos)
 
-    def _json(self, status: int, body: dict) -> None:
+    def _json(self, status: int, body: dict, extra_headers: dict[str, str] | None = None) -> None:
         raw = json.dumps(body).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
+        for nombre, valor in (extra_headers or {}).items():
+            self.send_header(nombre, valor)
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(raw)

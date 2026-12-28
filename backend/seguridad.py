@@ -1,9 +1,10 @@
-"""Cabeceras de seguridad del borde publico. Un solo lugar: el servidor las agrega en `end_headers`, de modo que ninguna
-respuesta (pagina, JSON, 404, error, HEAD, POST) pueda salir sin ellas. Cambiarlas exige tocar este archivo y sus pruebas."""
-from __future__ import annotations
+"""Cabeceras de seguridad y archivos servibles del borde publico.
 
-# La landing no ejecuta script en linea, no usa estilos en linea ni controladores `on*=`. Las pruebas lo verifican sobre cada pagina:
-# si alguien agrega uno, falla la prueba antes de que la politica lo bloquee en produccion.
+Todas las respuestas HTTP pasan por Handler.end_headers() (ver server.py), asi que ninguna ruta —ni 200, ni 404, ni 405, ni 502—
+sale sin estas cabeceras.
+"""
+import os
+
 CSP = "; ".join([
     "default-src 'self'",
     "script-src 'self'",
@@ -11,6 +12,20 @@ CSP = "; ".join([
     "font-src https://fonts.gstatic.com",
     "img-src 'self' data:",
     "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+])
+
+_CSP_TURNSTILE = "; ".join([
+    "default-src 'self'",
+    "script-src 'self' https://challenges.cloudflare.com",
+    "style-src 'self' https://fonts.googleapis.com",
+    "font-src https://fonts.gstatic.com",
+    "img-src 'self' data:",
+    "connect-src 'self' https://challenges.cloudflare.com",
+    "frame-src https://challenges.cloudflare.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -33,7 +48,8 @@ UPGRADE = "upgrade-insecure-requests"
 
 def cabeceras(https: bool) -> list[tuple[str, str]]:
     """HSTS y upgrade-insecure-requests solo tienen sentido sobre HTTPS (detras del proxy: X-Forwarded-Proto)."""
-    salida = list(BASE)
+    csp = _CSP_TURNSTILE if (os.environ.get("TURNSTILE_SITE_KEY") or "").strip() else CSP
+    salida = [(k, csp if k == "Content-Security-Policy" else v) for k, v in BASE]
     if https:
         salida = [(k, v + "; " + UPGRADE if k == "Content-Security-Policy" else v) for k, v in salida]
         salida.append(HSTS)
