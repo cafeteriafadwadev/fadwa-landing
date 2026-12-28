@@ -10,17 +10,45 @@ const carrito = new Map();
 const catalogo = new Map();
 const claveEstado = { firma: null, clave: null };
 const qrMesa = qrDeQuery(location.search);
+let paso = 'barra'; // 'barra' -> 'revisar' -> 'datos'
 let enviando = false;
 let seguimiento = null;
 let alRefrescar = () => {};
 
 const panel = () => document.querySelector('#pedido-panel');
 
+function textoProductos(n) {
+  return n === 1 ? '1 producto' : `${n} productos`;
+}
+
 function render() {
   const el = panel();
   if (!el) return;
   const n = cantidadTotal(carrito);
-  el.hidden = n === 0 && !el.dataset.token;
+  const conToken = Boolean(el.dataset.token);
+  if (n === 0 && !conToken) {
+    paso = 'barra';
+    el.hidden = true;
+    el.dataset.paso = 'barra';
+    return;
+  }
+  el.hidden = false;
+  const barra = el.querySelector('#pedido-barra');
+  const form = el.querySelector('#pedido-form');
+  const pasoProductos = el.querySelector('#pedido-paso-productos');
+  const pasoDatos = el.querySelector('#pedido-paso-datos');
+  if (conToken) {
+    el.dataset.paso = 'confirmacion';
+    barra.hidden = true;
+    form.hidden = true;
+    return;
+  }
+  el.dataset.paso = paso;
+  barra.hidden = paso !== 'barra';
+  form.hidden = paso === 'barra';
+  pasoProductos.hidden = paso !== 'revisar';
+  pasoDatos.hidden = paso !== 'datos';
+
   const lineas = [...carrito.entries()].map(([clave, q]) => {
     const { id, variantId } = parsearLinea(clave);
     const item = catalogo.get(id);
@@ -29,9 +57,15 @@ function render() {
     return `<li><span>${escape(titulo)}</span><span class="pedido-cant"><button type="button" class="text-button" data-quitar="${escape(clave)}" aria-label="Quitar uno de ${escape(titulo)}">−</button>${q}<button type="button" class="text-button" data-sumar="${escape(clave)}" aria-label="Agregar uno de ${escape(titulo)}">+</button></span></li>`;
   }).join('');
   el.querySelector('#pedido-lineas').innerHTML = lineas;
-  const base = n ? `Tu pedido · ${n} ${n === 1 ? 'producto' : 'productos'}` : 'Tu pedido';
-  el.querySelector('#pedido-resumen').textContent = qrMesa ? `${base} · tu mesa (QR)` : `${base} · mostrador o para llevar`;
+
+  const modoTexto = qrMesa ? 'tu mesa (QR)' : 'mostrador o para llevar';
+  const base = n ? `Tu pedido · ${textoProductos(n)}` : 'Tu pedido';
+  el.querySelector('#pedido-barra-resumen').textContent = base;
+  el.querySelector('#pedido-barra-modo').textContent = qrMesa ? 'Pedido desde tu mesa (QR)' : 'Mostrador o para llevar';
+  el.querySelector('#pedido-resumen').textContent = `${base} · ${modoTexto}`;
+  el.querySelector('#pedido-datos-resumen').textContent = `${textoProductos(n)} en tu orden · ${modoTexto}`;
   el.querySelector('#pedido-pin-bloque').hidden = !qrMesa;
+  el.querySelector('#pedido-continuar').disabled = n === 0;
   el.querySelector('#pedido-enviar').disabled = enviando || n === 0;
 }
 
@@ -40,31 +74,37 @@ function mensaje(texto, tipo = '') {
   el.textContent = texto;
   el.dataset.tipo = tipo;
   el.hidden = !texto;
+  if (texto && tipo === 'error' && typeof el.scrollIntoView === 'function') {
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
 }
 
 async function enviar() {
   if (enviando || !carrito.size) return;
   const campoNombre = panel().querySelector('#pedido-nombre');
   const campoCelular = panel().querySelector('#pedido-celular');
+  const campoPin = panel().querySelector('#pedido-pin');
   campoNombre.removeAttribute('aria-invalid');
   campoCelular.removeAttribute('aria-invalid');
+  campoPin.removeAttribute('aria-invalid');
   if (!nombreValido(campoNombre.value)) {
-    mensaje('Escribe tu nombre para el pedido.', 'error');
+    mensaje('Ingresa tu nombre para identificar el pedido en tu mesa.', 'error');
     campoNombre.setAttribute('aria-invalid', 'true');
     campoNombre.focus();
     return;
   }
   const celular = normalizarCelular(campoCelular.value);
   if (!celular) {
-    mensaje('Escribe tu celular chileno: +56 9 y los 8 dígitos. Por ejemplo, +56 9 1234 5678.', 'error');
+    mensaje('Ingresa un celular chileno válido (ej. +56 9 1234 5678).', 'error');
     campoCelular.setAttribute('aria-invalid', 'true');
     campoCelular.focus();
     return;
   }
-  const pin = panel().querySelector('#pedido-pin').value.trim();
+  const pin = campoPin.value.trim();
   if (qrMesa && !pinValido(pin)) {
-    mensaje('Escribe el PIN de 4 dígitos que está en tu mesa.', 'error');
-    panel().querySelector('#pedido-pin').focus();
+    mensaje('Ingresa el PIN de 4 dígitos que aparece en el cartel de tu mesa.', 'error');
+    campoPin.setAttribute('aria-invalid', 'true');
+    campoPin.focus();
     return;
   }
   const cuerpo = armarCuerpo(carrito, campoNombre.value, qrMesa ? { token: qrMesa, pin } : null, celular);
@@ -86,7 +126,7 @@ async function enviar() {
     status = 0;
   }
   enviando = false;
-  const resultado = interpretar(status, body);
+  const resultado = interpretar(status, body, catalogo);
   if (resultado.renovarClave) claveEstado.clave = null;
   if (resultado.tipo === 'ok') {
     carrito.clear();
@@ -96,9 +136,9 @@ async function enviar() {
   }
   mensaje(resultado.mensaje, 'error');
   if (resultado.borrarPin) {
-    const campo = panel().querySelector('#pedido-pin');
-    campo.value = '';
-    campo.focus();
+    campoPin.value = '';
+    campoPin.setAttribute('aria-invalid', 'true');
+    campoPin.focus();
   }
   if (resultado.refrescarCarta) alRefrescar();
   render();
@@ -108,6 +148,7 @@ function mostrarConfirmacion({ token, total, pickupCode, status }) {
   const el = panel();
   el.dataset.token = token;
   el.querySelector('#pedido-form').hidden = true;
+  el.querySelector('#pedido-barra').hidden = true;
   const caja = el.querySelector('#pedido-confirmacion');
   caja.hidden = false;
   // Al recargar (token en el enlace) no sabemos el total ni el estado: partimos en «esperando pago» y lo decide el seguimiento.
@@ -181,7 +222,7 @@ function reiniciar() {
   clearInterval(seguimiento);
   const el = panel();
   delete el.dataset.token;
-  el.querySelector('#pedido-form').hidden = false;
+  paso = 'barra';
   el.querySelector('#pedido-confirmacion').hidden = true;
   el.querySelector('#pedido-confirmacion').innerHTML = '';
   history.replaceState(null, '', location.pathname + location.search);
@@ -211,9 +252,22 @@ export async function iniciarPedido(refrescar) {
   document.body.classList.add('pedidos-activos');
   const el = panel();
   el.addEventListener('click', evento => {
-    const t = evento.target;
+    const t = evento.target.closest('button');
+    if (!t) return;
     if (t.dataset.sumar) agregar(carrito, t.dataset.sumar);
     else if (t.dataset.quitar) quitar(carrito, t.dataset.quitar);
+    else if (t.id === 'pedido-revisar') { paso = 'revisar'; }
+    else if (t.id === 'pedido-seguir') { paso = 'barra'; }
+    else if (t.id === 'pedido-continuar') {
+      if (!carrito.size) return;
+      paso = 'datos';
+      mensaje('');
+      render();
+      const campoNombre = el.querySelector('#pedido-nombre');
+      if (campoNombre && !campoNombre.value.trim()) campoNombre.focus();
+      return;
+    }
+    else if (t.id === 'pedido-volver') { paso = 'revisar'; }
     else if (t.id === 'pedido-nuevo') return reiniciar();
     else return;
     mensaje('');

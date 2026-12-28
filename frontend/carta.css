@@ -40,10 +40,18 @@ textarea,select{font:inherit;color:inherit}textarea:focus-visible,select:focus-v
 .pedido-panel label{display:block;font-size:13px;margin:12px 0 5px}
 .pedido-panel input{width:100%;border:1px solid var(--line);background:white;padding:9px 11px;border-radius:3px;min-height:44px}
 .pedido-panel .button{width:100%;margin-top:12px}
-#pedido-mensaje{font-size:14px;margin:12px 0 0;color:var(--teal)}
-#pedido-mensaje[data-tipo=error]{color:#963e32}
+.pedido-panel[data-paso=barra]{padding:12px 14px;width:min(380px,calc(100% - 24px))}
+.pedido-barra{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pedido-barra-info{min-width:0}
+.pedido-barra-resumen{font:600 18px/1.2 var(--serif);margin:0;color:var(--ink)}
+.pedido-barra-modo{font-size:12px;color:var(--muted);margin:2px 0 0}
+.pedido-barra .button{width:auto;margin-top:0;white-space:nowrap;flex-shrink:0}
+.pedido-acciones{display:flex;flex-direction:column;gap:8px}
+.pedido-datos-resumen{font-size:13px;color:var(--muted);margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+#pedido-mensaje{font-size:14px;line-height:1.4;margin:12px 0 0;padding:10px 12px;border-radius:4px;background:var(--teal-light);border:1px solid var(--line);color:var(--teal);word-break:break-word;overflow-wrap:anywhere}
+#pedido-mensaje[data-tipo=error]{background:#fdf2f0;border-color:#d99b91;color:#8a2c20}
 .pedido-panel code{font-size:12px;word-break:break-all}
-@media(max-width:760px){.pedido-panel{bottom:calc(128px + env(safe-area-inset-bottom,0px));right:12px;width:calc(100% - 24px);max-height:55dvh}}
+@media(max-width:760px){.pedido-panel{bottom:calc(16px + env(safe-area-inset-bottom,0px));right:12px;width:calc(100% - 24px);max-height:82dvh;padding-bottom:22px}.pedido-panel[data-paso=barra]{padding:12px 14px}}
 @media print{.pedido-panel,.add-item{display:none!important}}
 .retiro{margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:5px;text-align:center;background:#fff}
 .retiro-etiqueta{margin:0;font-size:13px;color:var(--muted)}

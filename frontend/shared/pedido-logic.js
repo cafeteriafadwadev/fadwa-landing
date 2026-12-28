@@ -112,7 +112,14 @@ export function claveParaCuerpo(estado, cuerpo, generar = nuevaClave) {
   return estado.clave;
 }
 
-export function interpretar(status, body) {
+function resolverNombreCatalogo(catalogo, id) {
+  if (!catalogo || !id) return id;
+  const item = typeof catalogo.get === 'function' ? catalogo.get(id) : catalogo[id];
+  if (item && typeof item.title === 'string' && item.title.trim()) return item.title.trim();
+  return id;
+}
+
+export function interpretar(status, body, catalogo = null) {
   const codigo = body && typeof body.codigo === 'string' ? body.codigo : null;
   if (status === 202 && body && typeof body.orderToken === 'string') {
     const status = typeof body.status === 'string' ? body.status : null;
@@ -129,8 +136,51 @@ export function interpretar(status, body) {
     return { tipo: 'conflicto', renovarClave: true, mensaje: 'Este intento ya se usó con otro pedido. Revisa tu pedido y envíalo de nuevo.' };
   }
   if (status === 422) {
-    if (codigo === 'qr_invalido') return { tipo: 'mesa', mensaje: 'Este QR no es válido o ya venció. Escanea de nuevo el QR de tu mesa.' };
-    if (codigo === 'pin_incorrecto') return { tipo: 'pin', borrarPin: true, mensaje: 'El PIN no es correcto. Míralo en tu mesa e inténtalo de nuevo.' };
+    if (codigo === 'qr_invalido') {
+      return { tipo: 'mesa', mensaje: 'El código QR de tu mesa expiró o no es válido. Escanea de nuevo el QR o pide al equipo un nuevo QR.' };
+    }
+    if (codigo === 'pin_incorrecto') {
+      return { tipo: 'pin', borrarPin: true, mensaje: 'El PIN de la mesa no coincide. Revisa los 4 dígitos en el cartel de tu mesa.' };
+    }
+    const detalleRaw = body && typeof body.detalle === 'string' ? body.detalle : '';
+    const detalle = detalleRaw.replace(/\b(?:RF|ADR)-\d+\b/gi, '').replace(/\s+/g, ' ').trim();
+    const low = detalle.toLowerCase();
+    if (low) {
+      if (/celular|tel[eé]fono/.test(low)) {
+        return { tipo: 'invalido', mensaje: 'Ingresa un celular chileno válido (ej. +56 9 1234 5678).' };
+      }
+      if (/\bnombre\b/.test(low)) {
+        return { tipo: 'invalido', mensaje: 'Ingresa tu nombre para identificar el pedido en tu mesa.' };
+      }
+      if (/\bpin\b/.test(low)) {
+        return { tipo: 'pin', mensaje: 'Ingresa el PIN de 4 dígitos que aparece en el cartel de tu mesa.' };
+      }
+      const disp = /^(?:producto|variante) no disponible\s*:\s*(.+)$/i.exec(detalle);
+      if (disp) {
+        const ids = disp[1].split(',').map(s => s.trim()).filter(Boolean);
+        const nombres = ids.map(id => resolverNombreCatalogo(catalogo, id));
+        const sujeto = nombres.length === 1
+          ? `${nombres[0]} ya no está disponible`
+          : `${nombres.join(', ')} ya no están disponibles`;
+        return {
+          tipo: 'invalido',
+          refrescarCarta: true,
+          mensaje: `${sujeto}. Actualizamos la carta para que ajustes tu pedido.`,
+        };
+      }
+      if (low.includes('no disponible') || low.includes('carta publicada')) {
+        return {
+          tipo: 'invalido',
+          refrescarCarta: true,
+          mensaje: 'Algún producto ya no está disponible. Actualizamos la carta para que ajustes tu pedido.',
+        };
+      }
+      const legible = detalle.charAt(0).toUpperCase() + detalle.slice(1);
+      return {
+        tipo: 'invalido',
+        mensaje: legible.endsWith('.') ? legible : `${legible}.`,
+      };
+    }
     return { tipo: 'invalido', refrescarCarta: true, mensaje: 'Algún producto ya no está disponible. Actualizamos la carta; revisa tu pedido.' };
   }
   if (status === 429) {

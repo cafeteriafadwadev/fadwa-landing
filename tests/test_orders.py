@@ -55,6 +55,12 @@ class FakePlatform(BaseHTTPRequestHandler):
             self._send(429, {"detail": {"codigo": "mesa_bloqueada", "detalle": "detalle interno"}})
         elif FakePlatform.mode == "conflict":
             self._send(409, {"detail": {"codigo": "clave_reutilizada", "detalle": "SQL interno"}})
+        elif FakePlatform.mode == "agotado_422":
+            self._send(422, {"detail": {"codigo": "pedido_invalido", "detalle": "producto no disponible: sopa-del-dia"}})
+        elif FakePlatform.mode == "celular_422_str":
+            self._send(422, {"detail": "RF-050 celular chileno invalido"})
+        elif FakePlatform.mode == "sql_422":
+            self._send(422, {"detail": {"codigo": "pedido_invalido", "detalle": "SELECT * FROM productos traceback"}})
         else:
             self._send(202, {"orderToken": "T" * 32, "pickupCode": "K7QM2", "status": "recibido", "total": 4400,
                              "currency": "CLP", "catalogRevision": 1})
@@ -211,6 +217,24 @@ class OrdersTest(unittest.TestCase):
         FakePlatform.mode = "bloqueada"
         status, body = self.post()
         self.assertEqual((status, body["codigo"]), (429, "mesa_bloqueada"))
+
+
+    def test_422_reenvia_detalle_saneado_y_filtra_internos(self):
+        FakePlatform.mode = "agotado_422"
+        status, body = self.post()
+        self.assertEqual((status, body["codigo"], body.get("detalle")),
+                         (422, "pedido_invalido", "producto no disponible: sopa-del-dia"))
+
+        FakePlatform.mode = "celular_422_str"
+        status, body = self.post(key="clave-estable-cel")
+        self.assertEqual(status, 422)
+        self.assertEqual(body.get("detalle"), "celular chileno invalido")
+        self.assertNotIn("RF-050", body.get("detalle", ""))
+
+        FakePlatform.mode = "sql_422"
+        status, body = self.post(key="clave-estable-sql")
+        self.assertEqual(status, 422)
+        self.assertNotIn("detalle", body)
 
 
 if __name__ == "__main__":
