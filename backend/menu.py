@@ -16,6 +16,7 @@ MAX_BYTES = 2_000_000
 CATEGORY_KEYS = {"id", "title", "subtitle", "note", "extra", "position", "items"}
 ITEM_KEYS = {"id", "title", "description", "price", "note", "variants", "active", "categoryId", "station", "currency", "revision"}
 VARIANT_KEYS = {"id", "name", "price"}
+MENUS_PUBLICOS = frozenset({"carta", "interludio"})
 
 
 class MenuUpstreamError(Exception):
@@ -25,6 +26,27 @@ class MenuUpstreamError(Exception):
 def menu_source() -> str:
     valor = (os.environ.get("MENU_SOURCE") or "legacy").strip().lower()
     return valor if valor in ("legacy", "platform") else "legacy"
+
+
+def normalizar_menu(menu: str | None) -> str:
+    """Query param ?menu=carta|interludio. Por defecto carta; cualquier otro valor cae a carta."""
+    valor = (menu or "carta").strip().lower()
+    return valor if valor in MENUS_PUBLICOS else "carta"
+
+
+def _texto_nota(origen: dict):
+    """Nota publica del producto o categoria. Platform puede mandarla como `note` o `nota`."""
+    note = origen.get("note")
+    if note not in (None, ""):
+        return note
+    nota = origen.get("nota")
+    if nota not in (None, ""):
+        return nota
+    if "note" in origen:
+        return "" if note is None else note
+    if "nota" in origen:
+        return "" if nota is None else nota
+    return None
 
 
 def project_public(payload: dict, *, source: str = "public-menu-upstream") -> dict:
@@ -39,6 +61,9 @@ def project_public(payload: dict, *, source: str = "public-menu-upstream") -> di
             if not isinstance(item, dict):
                 continue
             public = {key: item[key] for key in ITEM_KEYS if key in item}
+            nota = _texto_nota(item)
+            if nota is not None:
+                public["note"] = nota
             variants = []
             for variant in item.get("variants") or []:
                 if isinstance(variant, dict):
@@ -49,6 +74,9 @@ def project_public(payload: dict, *, source: str = "public-menu-upstream") -> di
                 public.pop("variants")
             items.append(public)
         projected = {key: category[key] for key in CATEGORY_KEYS if key in category and key != "items"}
+        nota_cat = _texto_nota(category)
+        if nota_cat is not None:
+            projected["note"] = nota_cat
         projected["items"] = items
         categories.append(projected)
     return {"categories": categories, "source": source, "writable": False}
@@ -80,12 +108,15 @@ def fetch_legacy_menu(url: str) -> dict:
     return project_public(payload, source="public-menu-upstream")
 
 
-def platform_catalog_url() -> str:
+def platform_catalog_url(menu: str | None = None) -> str:
     base = (os.environ.get("PLATFORM_PUBLIC_URL") or os.environ.get("BACKEND_URL") or DEFAULT_PLATFORM_URL).rstrip("/")
-    return f"{base}/api/v1/public/catalog"
+    url = f"{base}/api/v1/public/catalog"
+    if normalizar_menu(menu) == "interludio":
+        url += "?menu=interludio"
+    return url
 
 
-def fetch_platform_menu(client_headers: dict[str, str] | None = None) -> dict:
+def fetch_platform_menu(client_headers: dict[str, str] | None = None, menu: str | None = None) -> dict:
     token = (os.environ.get("PUBLIC_API_TOKEN") or "").strip()
     if not token:
         raise MenuUpstreamError("PUBLIC_API_TOKEN no configurado")
@@ -95,7 +126,7 @@ def fetch_platform_menu(client_headers: dict[str, str] | None = None) -> dict:
         "User-Agent": "FadwaLanding/1.0",
         "Authorization": f"Bearer {token}",
     }
-    payload = _leer_json(platform_catalog_url(), headers)
+    payload = _leer_json(platform_catalog_url(menu), headers)
     # Adaptar al shape que carta.js ya espera (categories[].items[]).
     return project_public(payload, source="platform-public-catalog")
 
@@ -113,11 +144,17 @@ def fetch_public_menu(
     *,
     permitir_vacio: bool = False,
     client_headers: dict[str, str] | None = None,
+    menu: str | None = None,
 ) -> dict:
-    """`permitir_vacio` solo para menus secundarios (Interludio) que pueden estar legitimamente sin productos."""
+    """`permitir_vacio` solo para menus secundarios (Interludio) que pueden estar legitimamente sin productos.
+
+    `menu` elige la carta publica: `carta` (defecto) o `interludio`. No hay cache compartida:
+    cada consulta lee su propia fuente, asi una lectura de carta nunca pisa Interludio.
+    """
+    menu_norm = normalizar_menu(menu)
     comprobar = (lambda m: m) if permitir_vacio else _no_vacio
     if menu_source() == "platform":
-        return comprobar(fetch_platform_menu(client_headers=client_headers))
+        return comprobar(fetch_platform_menu(client_headers=client_headers, menu=menu_norm))
     if not url:
         url = os.environ.get("MENU_UPSTREAM", DEFAULT_UPSTREAM)
     return comprobar(fetch_legacy_menu(url))

@@ -14,7 +14,7 @@ import client_context
 import orders
 import ratelimit
 import seguridad
-from menu import DEFAULT_UPSTREAM, MenuUpstreamError, fetch_public_menu, menu_source
+from menu import DEFAULT_UPSTREAM, MenuUpstreamError, fetch_public_menu, menu_source, normalizar_menu
 
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = ROOT / "frontend"
@@ -23,10 +23,14 @@ LIMITE_MENU = ratelimit.menu_desde_entorno()
 BLOCKED = ("/admin.html", "/admin.js", "/api/admin", "/api/auth", "/api/session")
 
 
+def menu_pedido(query: str) -> str:
+    """Menu publico pedido en la query. Desconocido o ausente = carta."""
+    return normalizar_menu(parse_qs(query).get("menu", [""])[0])
+
+
 def menu_url(query: str) -> str:
     base = os.environ.get("MENU_UPSTREAM", DEFAULT_UPSTREAM)
-    asked = parse_qs(query).get("menu", [""])[0]
-    if asked == "interludio":
+    if menu_pedido(query) == "interludio":
         join = "&" if "?" in base else "?"
         return base + join + "menu=interludio"
     return base
@@ -124,8 +128,9 @@ class Handler(BaseHTTPRequestHandler):
                     200,
                     fetch_public_menu(
                         menu_url(parsed.query),
-                        permitir_vacio=parse_qs(parsed.query).get("menu", [""])[0] == "interludio",
+                        permitir_vacio=menu_pedido(parsed.query) == "interludio",
                         client_headers=signed,
+                        menu=menu_pedido(parsed.query),
                     ),
                 )
             except (MenuUpstreamError, ValueError, OSError):  # incluye la carta vacia: nunca se publica un menu sin productos
