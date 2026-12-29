@@ -37,6 +37,9 @@ async function refresh() {
     const next = JSON.stringify(categories);
     if (next !== previous) {
       const menu = categories.filter(category => category.items.length);
+      const visibles = document.querySelectorAll('#menu-sections .dish').length;
+      // Si la plataforma todavía no publica Interludio, la API responde vacía: no se borra el menú que ya se ve.
+      if (!menu.length && visibles) throw new Error('interludio vacio');
       $('.chips').innerHTML = renderInterludioNav(menu);
       $('#menu-sections').innerHTML = menu.length ? renderInterludioSections(menu) : '<p>Pronto tendremos nuevos sabores para ti.</p>';
       const nSabores = menu.reduce((n, c) => n + c.items.length, 0);

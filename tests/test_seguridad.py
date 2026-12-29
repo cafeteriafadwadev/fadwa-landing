@@ -180,6 +180,11 @@ class CartaVacia(unittest.TestCase):
         self.assertRegex(js, r"if \(!menu\.length\) throw")
         self.assertLess(js.index("if (!menu.length) throw"), js.index("innerHTML = renderNav"))
 
+    def test_el_cliente_no_borra_interludio_si_la_fuente_llega_vacia(self):
+        js = (ROOT / "frontend" / "interludio.js").read_text(encoding="utf-8")
+        self.assertIn("if (!menu.length && visibles) throw", js)
+        self.assertLess(js.index("if (!menu.length && visibles) throw"), js.index("innerHTML = renderInterludioNav"))
+
 
 if __name__ == "__main__":
     unittest.main()
